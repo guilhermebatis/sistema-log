@@ -6,7 +6,7 @@ from app.models.financial_installment import FinancialInstallment, StatusFinanci
 from app.models.financial_payment import FinancialPayment
 from flask import flash
 from decimal import Decimal
-
+from sqlalchemy import delete
 
 def _validate_financial_entry_create(financial_entry: FinancialEntry):
     if financial_entry.type is None:
@@ -237,6 +237,24 @@ def update_financial_entry(financial_entry: FinancialEntry,
         db.session.rollback()
         flash('Error ao atualizar a entrada financeira', 'danger')
         return False
+
+def delete_financial_entry(financial_entry: FinancialEntry):
+    financial_entry_data = db.session.get(FinancialEntry, financial_entry.id)
+
+    if financial_entry_data is None:
+        flash('Não foi possivel localizar a entrada financeira')
+        return False
+
+    try:
+        db.session.execute(delete(FinancialEntry).where(FinancialEntry.id == financial_entry_data.id))
+        db.session.commit()
+        flash('Entrada financeira excluida com sucesso', 'success')
+        return True
+    except IntegrityError:
+        db.session.rollback()
+        flash('Error ao excluir a entrada financeira', 'danger')
+        return False
+
 
 
 def _validate_financial_payment(financial_payment: FinancialPayment):

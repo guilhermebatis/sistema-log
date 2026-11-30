@@ -6,9 +6,8 @@ from flask_login import login_required, current_user
 
 from app.models.financial_installment import FinancialInstallment
 from app.models.financial_entry import FinancialEntry, FinancialEntryType
-from app.models.financial_payment import FinancialPayment
 
-from service.financial_layer import create_financial_entry, update_financial_entry
+from service.financial_layer import create_financial_entry, update_financial_entry, delete_financial_entry
 
 
 financial_bp = Blueprint('financial', __name__, url_prefix='/financial')
@@ -63,23 +62,33 @@ def create_entry():
             flash('Please enter a valid financial entry type.')
             return render_template('financial/create_entry.html',)
 
-        financial_installment_amount = request.form.get('financial_installment_amount', '').strip()
-        financial_installment_due_date = request.form.get('financial_installment_due_date', '').strip()
+        financial_installment_amounts = request.form.getlist('financial_installment_amount')
+        financial_installment_due_dates = request.form.getlist('financial_installment_due_date')
+
+        financial_installments = []
+
+        if len(financial_installment_amounts) != len(financial_installment_due_dates):
+            flash('The number of installment values and due dates must match.')
+            return render_template('financial/create_entry.html')
 
         try:
-            financial_installment_amount = Decimal(financial_installment_amount)
-            financial_installment_due_date = datetime.strptime(financial_installment_due_date, "%Y-%m-%d").date()
+            for amount, due_date in zip(
+                financial_installment_amounts,
+                financial_installment_due_dates
+            ):
 
-            financial_installment = FinancialInstallment(
-                amount=financial_installment_amount,
-                due_date=financial_installment_due_date,
-            )
+                financial_installment = FinancialInstallment(
+                    amount=Decimal(amount),
+                    due_date=datetime.strptime(due_date, "%Y-%m-%d").date()
+                )
+
+                financial_installments.append(financial_installment)
 
         except (ValueError, InvalidOperation):
             flash('Please enter a valid financial entry type.')
             return render_template('financial/create_entry.html', )
 
-        if create_financial_entry(financial_entry, [financial_installment]):
+        if create_financial_entry(financial_entry, financial_installments):
             return redirect(url_for('financial.index'))
         else:
             flash('Please enter a valid financial entry type.')
@@ -148,8 +157,6 @@ def update_entry(id):
 
 
         if update_financial_entry(financial_entry, [financial_installment]):
-            flash('Financial entry successfully updated.')
             return redirect(url_for('financial.index'))
         else:
-            flash('Please enter a valid financial entry type.')
             return redirect(url_for('financial.update_entry', id=id))

@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block content %}
@@ -16,7 +15,6 @@
 
             <div class="field">
                 <label for="financial_entry_type">Tipo de operação</label>
-
                 <select name="financial_entry_type"
                         id="financial_entry_type"
                         required>
@@ -28,7 +26,6 @@
 
             <div class="field">
                 <label for="financial_entry_description">Descrição</label>
-
                 <input type="text"
                        name="financial_entry_description"
                        id="financial_entry_description"
@@ -39,7 +36,6 @@
 
             <div class="field">
                 <label for="financial_entry_total_amount">Valor total (R$)</label>
-
                 <input type="number"
                        name="financial_entry_total_amount"
                        id="financial_entry_total_amount"
@@ -51,27 +47,39 @@
 
             <hr>
 
-            <h3>Primeira parcela</h3>
+            <h3>Parcelamento</h3>
 
             <div class="field">
-                <label for="financial_installment_amount">Valor da parcela (R$)</label>
-
+                <label for="financial_installment_count">
+                    Quantidade de parcelas
+                </label>
                 <input type="number"
-                       name="financial_installment_amount"
-                       id="financial_installment_amount"
-                       step="0.01"
-                       min="0.01"
-                       placeholder="0,00"
+                       id="financial_installment_count"
+                       min="1"
+                       max="60"
+                       value="1"
                        required>
             </div>
 
             <div class="field">
-                <label for="financial_installment_due_date">Data de vencimento</label>
+                <label for="first_installment_due_date">
+                    Primeiro vencimento
+                </label>
 
                 <input type="date"
-                       name="financial_installment_due_date"
-                       id="financial_installment_due_date"
+                       id="first_installment_due_date"
                        required>
+            </div>
+
+            <div id="installments-container"></div>
+
+            <div id="installments-summary">
+                <p>
+                    Total das parcelas:
+                    <strong id="installments-total">R$ 0,00</strong>
+                </p>
+
+                <p id="installments-difference"></p>
             </div>
 
             <div class="actions">
@@ -88,4 +96,6 @@
     </div>
 
 </div>
+
+<script src="{{ url_for('static', filename='js/create_entry.js') }}"></script>
 {% endblock %}
