@@ -8,6 +8,24 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const messages = document.querySelectorAll('.message');
+
+        messages.forEach((message) => {
+            setTimeout(() => {
+                message.classList.add('fade-out');
+
+                setTimeout(() => {
+                    message.remove();
+                }, 1000);
+
+            }, 3000);
+        });
+    });
+</script>
+
+
 <body>
 
     {% if current_user.is_authenticated %}

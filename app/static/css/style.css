@@ -676,3 +676,12 @@ tr:hover {
 .btn-danger:hover {
     background-color: #b91c1c;
 }
+.message {
+    opacity: 1;
+    transition: opacity 1s ease;
+}
+
+.message.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
