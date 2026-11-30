@@ -139,24 +139,30 @@ def update_entry(id):
             flash('Please enter a valid financial entry type.')
             return redirect(url_for('financial.update_entry', id=id))
 
-        financial_installment_amount = request.form.get('financial_installment_amount', '').strip()
-        financial_installment_due_date = request.form.get('financial_installment_due_date', '').strip()
+        financial_installment_amounts = request.form.getlist('financial_installment_amount')
+        financial_installment_due_dates = request.form.getlist('financial_installment_due_date')
+
+        financial_installments = []
 
         try:
-            financial_installment_amount = Decimal(financial_installment_amount)
-            financial_installment_due_date = datetime.strptime(financial_installment_due_date, "%Y-%m-%d").date()
+            for amount, due_date in zip(
+                    financial_installment_amounts,
+                    financial_installment_due_dates
+            ):
 
-            financial_installment = FinancialInstallment(
-                amount=financial_installment_amount,
-                due_date=financial_installment_due_date,
-            )
+                financial_installment = FinancialInstallment(
+                    amount=Decimal(amount),
+                    due_date=datetime.strptime(due_date, "%Y-%m-%d").date(),
+                )
+
+                financial_installments.append(financial_installment)
 
         except (ValueError, InvalidOperation):
             flash('Please enter a valid financial entry type.')
             return redirect(url_for('financial.update_entry', id=id))
 
 
-        if update_financial_entry(financial_entry, [financial_installment]):
+        if update_financial_entry(financial_entry, financial_installments):
             return redirect(url_for('financial.index'))
         else:
             return redirect(url_for('financial.update_entry', id=id))
