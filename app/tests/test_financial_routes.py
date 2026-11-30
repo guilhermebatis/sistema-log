@@ -213,3 +213,98 @@ def test_create_financial_entry_requires_login(client):
 
     assert response.status_code == 302
     assert "/login" in response.location
+
+
+
+# ---------------------------------------------------------------------
+# DELETE FINANCIAL ENTRY SERVICE
+# ---------------------------------------------------------------------
+
+def test_delete_financial_entry_success(app):
+    from service.financial_layer import delete_financial_entry
+
+    with app.app_context():
+        user_id = create_test_user()
+
+        financial_entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            total_amount=Decimal("1000.00"),
+            description="Conta para exclusão",
+            created_by=user_id,
+        )
+
+        db.session.add(financial_entry)
+        db.session.flush()
+
+        installments = [
+            FinancialInstallment(
+                financial_entry_id=financial_entry.id,
+                amount=Decimal("500.00"),
+                due_date=datetime.date(2026, 12, 10),
+                status=StatusFinancialInstallment.PENDING,
+            ),
+            FinancialInstallment(
+                financial_entry_id=financial_entry.id,
+                amount=Decimal("500.00"),
+                due_date=datetime.date(2027, 1, 10),
+                status=StatusFinancialInstallment.PENDING,
+            ),
+        ]
+
+        db.session.add_all(installments)
+        db.session.commit()
+
+        entry_id = financial_entry.id
+
+        result = delete_financial_entry(entry_id)
+
+        assert result is True
+        assert db.session.get(FinancialEntry, entry_id) is None
+        assert FinancialInstallment.query.filter_by(
+            financial_entry_id=entry_id
+        ).count() == 0
+
+
+def test_delete_financial_entry_with_paid_installment(app):
+    from service.financial_layer import delete_financial_entry
+
+    with app.app_context():
+        user_id = create_test_user()
+
+        financial_entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            total_amount=Decimal("1000.00"),
+            description="Conta com parcela paga",
+            created_by=user_id,
+        )
+
+        db.session.add(financial_entry)
+        db.session.flush()
+
+        installments = [
+            FinancialInstallment(
+                financial_entry_id=financial_entry.id,
+                amount=Decimal("500.00"),
+                due_date=datetime.date(2026, 12, 10),
+                status=StatusFinancialInstallment.PAID,
+            ),
+            FinancialInstallment(
+                financial_entry_id=financial_entry.id,
+                amount=Decimal("500.00"),
+                due_date=datetime.date(2027, 1, 10),
+                status=StatusFinancialInstallment.PENDING,
+            ),
+        ]
+
+        db.session.add_all(installments)
+        db.session.commit()
+
+        entry_id = financial_entry.id
+
+        result = delete_financial_entry(entry_id)
+
+        assert result is False
+        assert db.session.get(FinancialEntry, entry_id) is not None
+        assert FinancialInstallment.query.filter_by(
+            financial_entry_id=entry_id
+        ).count() == 2

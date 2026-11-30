@@ -26,4 +26,6 @@ class FinancialEntry(db.Model):
 
     #ROM
     user = db.relationship("User", back_populates="financial_entries")
-    financial_installments = db.relationship("FinancialInstallment", back_populates="financial_entry")
+    financial_installments = db.relationship("FinancialInstallment",
+                                             back_populates="financial_entry",
+                                             cascade="all, delete-orphan",)

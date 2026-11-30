@@ -166,3 +166,17 @@ def update_entry(id):
             return redirect(url_for('financial.index'))
         else:
             return redirect(url_for('financial.update_entry', id=id))
+
+
+@financial_bp.route('/<int:id>/delete_entry', methods=['POST'])
+@login_required
+def delete_entry(id):
+    financial_entry_data = FinancialEntry.query.get(id)
+
+    if financial_entry_data is None:
+        flash('Não foi possivel localizar a entrada financeira.', 'danger')
+        return redirect(url_for('financial.index'))
+
+    delete_financial_entry(financial_entry_data)
+    return redirect(url_for('financial.index'))
+

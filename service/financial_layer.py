@@ -238,15 +238,17 @@ def update_financial_entry(financial_entry: FinancialEntry,
         flash('Error ao atualizar a entrada financeira', 'danger')
         return False
 
-def delete_financial_entry(financial_entry: FinancialEntry):
-    financial_entry_data = db.session.get(FinancialEntry, financial_entry.id)
 
-    if financial_entry_data is None:
-        flash('Não foi possivel localizar a entrada financeira')
-        return False
+def delete_financial_entry(financial_entry: FinancialEntry):
+
+    for installment_data in financial_entry.financial_installments:
+        if (installment_data.status == StatusFinancialInstallment.PAID
+            or installment_data.financial_payment is not None):
+            flash('Não pode excluir a entrada financeira, pois ja tem uma parcela paga', 'danger')
+            return False
 
     try:
-        db.session.execute(delete(FinancialEntry).where(FinancialEntry.id == financial_entry_data.id))
+        db.session.delete(financial_entry)
         db.session.commit()
         flash('Entrada financeira excluida com sucesso', 'success')
         return True
