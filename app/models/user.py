@@ -15,6 +15,7 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime(),
                            nullable=False,
                            default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    can_access_financial = db.Column(db.Boolean, default=False,  nullable=False)
 
     #ROM
     financial_entries = db.relationship("FinancialEntry", back_populates="user")
