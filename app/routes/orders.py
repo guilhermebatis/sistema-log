@@ -39,39 +39,41 @@ def order_info(order_id):
 @orders_bp.route('/create', methods=['GET', 'POST'])
 @login_required
 def create_order():
+
     if request.method == 'GET':
         clients = db.session.query(Client).all()
-        return render_template('orders/create.html',  clients=clients)
+        return render_template('orders/create.html', clients=clients)
 
+    order_client_id = request.form.get('client_id', '')
+    order_origin = request.form.get('origin', '')
+    order_destination = request.form.get('destination', '')
+    order_distance = request.form.get('distance', '')
+    order_price = request.form.get('price', '')
+    order_status = request.form.get('status', '')
 
-    if request.method == 'POST':
+    try:
+        order_client_id = int(order_client_id)
+        order_distance = Decimal(order_distance)
+        order_price = Decimal(order_price)
+        order_status = OrderStatus(order_status)
 
-        order_client_id = request.form.get('client_id', '')
-        order_origin = request.form.get('origin', '')
-        order_destination = request.form.get('destination', '')
-        order_distance = request.form.get('distance', '')
-        order_status = request.form.get('status', '')
+    except (ValueError, TypeError):
+        flash('Erro ao criar a ordem de serviço', 'danger')
+        return redirect(url_for('orders.create_order'))
 
-        try:
-            order_client_id = int(order_client_id)
-            order_distance = Decimal(order_distance)
-            order_status = OrderStatus(order_status)
-        except ValueError:
-            flash('Error ao criar a ordem de serviço', 'danger')
-            return redirect(url_for('orders.create_order'))
+    order_service = OrderService(
+        client_id=order_client_id,
+        origin=order_origin,
+        destination=order_destination,
+        distance=order_distance,
+        price=order_price,
+        status=order_status,
+    )
 
-        order_service = OrderService(
-        client_id = order_client_id,
-        origin = order_origin,
-        destination = order_destination,
-        distance = order_distance,
-        status = order_status,
-       )
+    if create_order_service(order_service):
+        return redirect(url_for('orders.index'))
 
-        if create_order_service(order_service):
-            return redirect(url_for('orders.index'))
-        else:
-            return redirect(url_for('orders.create_order'))
+    return redirect(url_for('orders.create_order'))
 
 
 @orders_bp.route('/<int:order_id>/update', methods=['GET', 'POST'])

@@ -99,6 +99,9 @@ def _validate_order_service(order_service: OrderService):
     if not order_service.distance or order_service.distance < 0:
         flash('A distançia precisa ser positiva', 'danger')
         return False
+    if order_service.price is None or order_service.price < 0:
+        flash('O preço precisa ser positivo ou zero', 'danger')
+        return False
     if not order_service.status:
         order_service.status = OrderStatus.PENDING
     return True

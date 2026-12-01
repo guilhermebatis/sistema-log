@@ -7,7 +7,6 @@ from app.models.financial_payment import FinancialPayment
 from flask import flash
 from decimal import Decimal
 
-
 def _validate_financial_entry_create(financial_entry: FinancialEntry):
     if financial_entry.type is None:
         flash('O tipo de operação e obrigatorio', 'danger')

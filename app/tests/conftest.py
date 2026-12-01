@@ -1,6 +1,7 @@
 from app import create_app
 from app.config import TestConfig
 from app.extensions import db
+from app.models.user import User
 import pytest
 
 
@@ -10,6 +11,7 @@ def app():
         test_config={
             "TESTING": TestConfig.TESTING,
             "SQLALCHEMY_DATABASE_URI": TestConfig.SQLALCHEMY_DATABASE_URI,
+            "SECRET_KEY": "test-secret",
         }
     )
 
@@ -25,32 +27,64 @@ def app():
         db.drop_all()
 
 
+def login_as(client, app, user_id):
+    with client.session_transaction() as session:
+        session["_user_id"] = str(user_id)
+        session["_fresh"] = True
+
 
 @pytest.fixture
 def client(app):
     return app.test_client()
 
-@pytest.fixture
-def delivery(app):
-    return app.test_client()
 
 @pytest.fixture
-def delivery_itens(app):
-    return app.test_client()
+def authenticated_client(app):
+    with app.app_context():
+        user = User(
+            username="test_user",
+            name="Test User",
+            email="test@test.com",
+            password_hash="test_hash",
+            can_access_financial=False,
+        )
+
+        db.session.add(user)
+        db.session.commit()
+
+        user_id = user.id
+
+    test_client = app.test_client()
+    login_as(test_client, app, user_id)
+
+    return test_client
+
 
 @pytest.fixture
-def driver(app):
-    return app.test_client()
+def delivery(authenticated_client):
+    return authenticated_client
+
 
 @pytest.fixture
-def order_service(app):
-    return app.test_client()
+def delivery_itens(authenticated_client):
+    return authenticated_client
+
 
 @pytest.fixture
-def order_itens(app):
-    return app.test_client()
+def driver(authenticated_client):
+    return authenticated_client
+
 
 @pytest.fixture
-def vehicle(app):
-    return app.test_client()
+def order_service(authenticated_client):
+    return authenticated_client
 
+
+@pytest.fixture
+def order_itens(authenticated_client):
+    return authenticated_client
+
+
+@pytest.fixture
+def vehicle(authenticated_client):
+    return authenticated_client

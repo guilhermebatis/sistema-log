@@ -1,412 +1,281 @@
-from app.models.vehicle import Vehicle, FuelType, VehicleStatus
-from service.vehicle_layer import create_vehicle, update_vehicle, delete_vehicle
+
 from app import db
+from app.models.vehicle import Vehicle, FuelType, VehicleStatus
+
+from service.vehicle_layer import (
+    create_vehicle_service,
+    update_vehicle_service,
+    delete_vehicle_service,
+)
 
 
-def test_vehivle_create(app):
+def create_vehicle_data(
+    license_plate="TXQ-8956",
+    cargo_capacity_kg=1000,
+    cargo_capacity_m3=200,
+    model="MERCEDES",
+    axle_count=6,
+    odometer=10000,
+    fuel_type=FuelType.DIESEL,
+):
+    return Vehicle(
+        cargo_capacity_kg=cargo_capacity_kg,
+        cargo_capacity_m3=cargo_capacity_m3,
+        license_plate=license_plate,
+        model=model,
+        axle_count=axle_count,
+        odometer=odometer,
+        fuel_type=fuel_type,
+    )
+
+
+def test_vehicle_create(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data()
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == True
+        assert result is True
 
 
-def test_vehivle_update(app):
+def test_vehicle_update(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data()
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
+        result_create = create_vehicle_service(vehicle)
+        assert result_create is True
+
+        vehicle_update = Vehicle(
+            id=vehicle.id,
+            cargo_capacity_kg=2000,
+            cargo_capacity_m3=400,
+            license_plate="TQA-8563",
+            status=VehicleStatus.AVAILABLE,
+            model="SCANIA",
+            axle_count=8,
+            odometer=20000,
+            fuel_type=FuelType.ELECTRIC,
         )
 
-        create_vehicle(vehicle)
+        result = update_vehicle_service(vehicle_update)
 
-        _var_update_vehicle = Vehicle(
-        id = vehicle.id,
-        cargo_capacity_kg = 2000,
-        cargo_capacity_m3 = 400,
-        license_plate = 'TQA-8563',
-        status = VehicleStatus.AVAILABLE,
-        model = 'SCANIA',
-        axle_count = 8,
-        odometer = 20000,
-        fuel_type = FuelType.ELECTRIC,
-        )
+        vehicle_db = db.session.get(Vehicle, vehicle.id)
 
-        result = update_vehicle(_var_update_vehicle)
-
-        vehicle_test = db.session.query(Vehicle).filter(Vehicle.id == vehicle.id).one()
-
-        assert result == True
-        assert vehicle_test.id == 1
-        assert vehicle_test.cargo_capacity_kg == 2000
-        assert vehicle.cargo_capacity_m3 == 400
-        assert vehicle.license_plate == 'TQA-8563'
-        assert vehicle.status == VehicleStatus.AVAILABLE
-        assert vehicle.model == 'SCANIA'
-        assert vehicle.axle_count == 8
-        assert vehicle.odometer == 20000
-        assert vehicle.fuel_type == FuelType.ELECTRIC
+        assert result is True
+        assert vehicle_db is not None
+        assert vehicle_db.cargo_capacity_kg == 2000
+        assert vehicle_db.cargo_capacity_m3 == 400
+        assert vehicle_db.license_plate == "TQA-8563"
+        assert vehicle_db.status == VehicleStatus.AVAILABLE
+        assert vehicle_db.model == "SCANIA"
+        assert vehicle_db.axle_count == 8
+        assert vehicle_db.odometer == 20000
+        assert vehicle_db.fuel_type == FuelType.ELECTRIC
 
 
-def test_vehivle_update_nodata(app):
+def test_vehicle_update_no_data(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data()
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
+        result_create = create_vehicle_service(vehicle)
+        assert result_create is True
+
+        vehicle_update = Vehicle(
+            id=999999,
+            cargo_capacity_kg=2000,
+            cargo_capacity_m3=400,
+            license_plate="TQA-8563",
+            status=VehicleStatus.AVAILABLE,
+            model="SCANIA",
+            axle_count=8,
+            odometer=20000,
+            fuel_type=FuelType.ELECTRIC,
         )
 
-        create_vehicle(vehicle)
+        result = update_vehicle_service(vehicle_update)
 
-        _var_update_vehicle = Vehicle(
-        id = 2,
-        cargo_capacity_kg = 2000,
-        cargo_capacity_m3 = 400,
-        license_plate = 'TQA-8563',
-        status = VehicleStatus.AVAILABLE,
-        model = 'SCANIA',
-        axle_count = 8,
-        odometer = 20000,
-        fuel_type = FuelType.ELECTRIC,
-        )
-
-        result = update_vehicle(_var_update_vehicle)
-
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_delete(app):
+def test_vehicle_delete(app):
     with app.test_request_context():
-        vehicle = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=200,
-            license_plate='TXQ-8956',
-            model='MERCEDES',
-            axle_count=6,
-            odometer=10000,
-            fuel_type=FuelType.DIESEL,
-        )
+        vehicle = create_vehicle_data()
 
-        create_vehicle(vehicle)
+        result_create = create_vehicle_service(vehicle)
+        assert result_create is True
 
+        result = delete_vehicle_service(vehicle)
 
-        result = delete_vehicle(vehicle)
+        vehicle_db = db.session.get(Vehicle, vehicle.id)
 
-        test_vehiche = db.session.query(Vehicle).filter(Vehicle.id == vehicle.id).one_or_none()
-
-        assert result == True
-        assert test_vehiche == None
+        assert result is True
+        assert vehicle_db is None
 
 
-def test_vehivle_delete_nodata(app):
+def test_vehicle_delete_no_data(app):
     with app.test_request_context():
-        vehicle = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=200,
-            license_plate='TXQ-8956',
-            model='MERCEDES',
-            axle_count=6,
-            odometer=10000,
-            fuel_type=FuelType.DIESEL,
+        vehicle = create_vehicle_data()
+
+        result_create = create_vehicle_service(vehicle)
+        assert result_create is True
+
+        vehicle_2 = create_vehicle_data(
+            license_plate="ABC-1234",
         )
 
-        vehicle_2 = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=200,
-            license_plate='TXQ-8956',
-            model='MERCEDES',
-            axle_count=6,
-            odometer=10000,
-            fuel_type=FuelType.DIESEL,
-        )
+        result = delete_vehicle_service(vehicle_2)
 
-        create_vehicle(vehicle)
+        vehicles_db = db.session.query(Vehicle).all()
+
+        assert result is False
+        assert len(vehicles_db) == 1
 
 
-        result = delete_vehicle(vehicle_2)
-
-        test_vehiche = db.session.query(Vehicle).all()
-
-        assert result == False
-        assert len(test_vehiche) == 1
-
-
-def test_vehivle_cargo_capacity_kg_none(app):
+def test_vehicle_cargo_capacity_kg_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(cargo_capacity_kg=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = None,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_cargo_capacity_kg_nonegative(app):
+def test_vehicle_cargo_capacity_kg_negative(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(cargo_capacity_kg=-1000)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = -1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_cargo_capacity_m3_none(app):
+def test_vehicle_cargo_capacity_m3_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(cargo_capacity_m3=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = None,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_cargo_capacity_m3_nonegative(app):
+def test_vehicle_cargo_capacity_m3_negative(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(cargo_capacity_m3=-200)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = -200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_license_plate_none(app):
+def test_vehicle_license_plate_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(license_plate=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = None,
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_license_plate_unique(app):
+def test_vehicle_license_plate_unique(app):
     with app.test_request_context():
-
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
+        vehicle_1 = create_vehicle_data(
+            license_plate="TXQ-8956",
         )
 
-        create_vehicle(vehicle)
-
-        vehicle_2 = Vehicle(
-        cargo_capacity_kg = 2000,
-        cargo_capacity_m3 = 400,
-        license_plate = 'TXQ-8956',
-        model = 'Scania',
-        axle_count = 8,
-        odometer = 50000,
-        fuel_type = FuelType.ELECTRIC,
+        vehicle_2 = create_vehicle_data(
+            license_plate="TXQ-8956",
+            model="SCANIA",
         )
 
-        result = create_vehicle(vehicle_2)
+        result_1 = create_vehicle_service(vehicle_1)
+        result_2 = create_vehicle_service(vehicle_2)
 
-        assert result == False
+        assert result_1 is True
+        assert result_2 is False
 
 
-def test_vehivle_model_none(app):
+def test_vehicle_model_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(model=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = None,
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_axle_count_none(app):
+def test_vehicle_axle_count_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(axle_count=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = None,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_axle_count_nonegative(app):
+def test_vehicle_axle_count_negative(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(axle_count=-6)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = -6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_odometer_none(app):
+def test_vehicle_odometer_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(odometer=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = None,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_odometer_nonegative(app):
+def test_vehicle_odometer_negative(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(odometer=-10000)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = -10000,
-        fuel_type = FuelType.DIESEL,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_update_license_plate_unique(app):
+def test_vehicle_update_license_plate_unique(app):
     with app.test_request_context():
-
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = FuelType.DIESEL,
+        vehicle_1 = create_vehicle_data(
+            license_plate="TXQ-8956",
         )
 
-        vehicle_2 = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=200,
-            license_plate='QTH-5858',
-            model='MERCEDES',
-            axle_count=6,
-            odometer=10000,
-            fuel_type=FuelType.DIESEL,
+        vehicle_2 = create_vehicle_data(
+            license_plate="QTH-5858",
         )
 
-        create_vehicle(vehicle)
-        create_vehicle(vehicle_2)
+        result_1 = create_vehicle_service(vehicle_1)
+        result_2 = create_vehicle_service(vehicle_2)
 
+        assert result_1 is True
+        assert result_2 is True
 
-        _var_update_vehicle = Vehicle(
-        id = vehicle.id,
-        cargo_capacity_kg = 2000,
-        cargo_capacity_m3 = 400,
-        license_plate = 'QTH-5858',
-        status = VehicleStatus.AVAILABLE,
-        model = 'SCANIA',
-        axle_count = 8,
-        odometer = 20000,
-        fuel_type = FuelType.ELECTRIC,
+        vehicle_update = Vehicle(
+            id=vehicle_1.id,
+            cargo_capacity_kg=2000,
+            cargo_capacity_m3=400,
+            license_plate="QTH-5858",
+            status=VehicleStatus.AVAILABLE,
+            model="SCANIA",
+            axle_count=8,
+            odometer=20000,
+            fuel_type=FuelType.ELECTRIC,
         )
 
-        result = update_vehicle(_var_update_vehicle)
+        result = update_vehicle_service(vehicle_update)
 
-        assert result == False
+        assert result is False
 
 
-def test_vehivle_fuel_type_none(app):
+def test_vehicle_fuel_type_none(app):
     with app.test_request_context():
+        vehicle = create_vehicle_data(fuel_type=None)
 
-        vehicle = Vehicle(
-        cargo_capacity_kg = 1000,
-        cargo_capacity_m3 = 200,
-        license_plate = 'TXQ-8956',
-        model = 'MERCEDES',
-        axle_count = 6,
-        odometer = 10000,
-        fuel_type = None,
-        )
+        result = create_vehicle_service(vehicle)
 
-        result = create_vehicle(vehicle)
-        assert result == False
+        assert result is False

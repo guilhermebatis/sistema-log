@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.extensions import db
 from app.models.driver import DriverStatus
 from app.models.vehicle import VehicleStatus
+from decimal import Decimal
 
 
 def _calculate_delivery_item_totals(delivery_item: DeliveryItem):
@@ -106,24 +107,38 @@ def _validate_delivery_item_relations_and_limits(delivery_item: DeliveryItem):
 
     total_order_item_data = db.session.execute(query).one()
 
-    max_weight = ordem_item_data.weight * ordem_item_data.quantity
-    max_cubage = ordem_item_data.cubage * ordem_item_data.quantity
+    # Limites máximos permitidos pelo item da ordem
+    max_weight = (
+            Decimal(str(ordem_item_data.weight or 0))
+            * ordem_item_data.quantity
+    )
 
+    max_cubage = (
+            Decimal(str(ordem_item_data.cubage or 0))
+            * ordem_item_data.quantity
+    )
+
+    # Normaliza os valores para Decimal
+    delivery_weight = Decimal(str(delivery_item.weight or 0))
+    delivery_cubage = Decimal(str(delivery_item.cubage or 0))
+
+    total_weight = Decimal(str(total_order_item_data.weight or 0))
+    total_cubage = Decimal(str(total_order_item_data.cubage or 0))
+
+    # Validação de quantidade
     if (
             delivery_item.quantity + total_order_item_data.quantity
     ) > ordem_item_data.quantity:
         flash('A quantidade ultrapassa a quantidade solicitada.', 'danger')
         return False
 
-    if (
-            delivery_item.weight + total_order_item_data.weight
-    ) > max_weight:
+    # Validação de peso
+    if delivery_weight + total_weight > max_weight:
         flash('O peso ultrapassa o peso solicitado.', 'danger')
         return False
 
-    if (
-            delivery_item.cubage + total_order_item_data.cubage
-    ) > max_cubage:
+    # Validação de cubagem
+    if delivery_cubage + total_cubage > max_cubage:
         flash('A cubagem ultrapassa a cubagem solicitada.', 'danger')
         return False
 
