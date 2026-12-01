@@ -6,7 +6,7 @@ from app.models.financial_installment import FinancialInstallment, StatusFinanci
 from app.models.financial_payment import FinancialPayment
 from flask import flash
 from decimal import Decimal
-from sqlalchemy import delete
+
 
 def _validate_financial_entry_create(financial_entry: FinancialEntry):
     if financial_entry.type is None:

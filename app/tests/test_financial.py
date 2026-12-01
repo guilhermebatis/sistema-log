@@ -743,3 +743,140 @@ def test_financial_payment_without_installment(app):
 
         assert result is False
         assert db.session.query(FinancialPayment).count() == 0
+
+
+
+def test_financial_payment_already_paid(app):
+    with app.test_request_context():
+        user = create_test_user()
+
+        entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            created_by=user.id,
+            total_amount=Decimal("1000.00"),
+            description="cost",
+        )
+
+        installments = [
+            FinancialInstallment(
+                amount=Decimal("1000.00"),
+                due_date=datetime.date.today(),
+            )
+        ]
+
+        create_financial_entry(entry, installments)
+
+        installment = db.session.get(
+            FinancialInstallment, installments[0].id
+        )
+
+        first_payment = FinancialPayment(
+            financial_installment=installment,
+            payment_date=datetime.date.today(),
+            created_by=user.id,
+        )
+
+        assert create_financial_payment(first_payment) is True
+
+        second_payment = FinancialPayment(
+            financial_installment_id=installment.id,
+            payment_date=datetime.date.today(),
+            created_by=user.id,
+        )
+
+        assert create_financial_payment(second_payment) is False
+
+        assert installment.status == StatusFinancialInstallment.PAID
+
+        payments = db.session.query(FinancialPayment).filter_by(
+            financial_installment_id=installment.id
+        ).all()
+
+        assert len(payments) == 1
+
+
+def test_financial_payment_without_installment(app):
+    import datetime
+
+    from app.models import FinancialPayment
+    from service.financial_layer import create_financial_payment
+
+    with app.test_request_context():
+        user = create_test_user()
+
+        payment = FinancialPayment(
+            payment_date=datetime.date.today(),
+            created_by=user.id,
+        )
+
+        assert create_financial_payment(payment) is False
+
+
+def test_financial_payment_without_payment_date(app):
+    with app.test_request_context():
+        user = create_test_user()
+
+        entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            created_by=user.id,
+            total_amount=Decimal("1000.00"),
+            description="cost",
+        )
+
+        installments = [
+            FinancialInstallment(
+                amount=Decimal("1000.00"),
+                due_date=datetime.date.today(),
+            )
+        ]
+
+        create_financial_entry(entry, installments)
+
+        installment = db.session.get(
+            FinancialInstallment, installments[0].id
+        )
+
+        payment = FinancialPayment(
+            financial_installment=installment,
+            payment_date=None,
+            created_by=user.id,
+        )
+
+        assert create_financial_payment(payment) is False
+
+        assert installment.status == StatusFinancialInstallment.PENDING
+
+
+def test_financial_payment_without_user(app):
+    with app.test_request_context():
+        user = create_test_user()
+
+        entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            created_by=user.id,
+            total_amount=Decimal("1000.00"),
+            description="cost",
+        )
+
+        installments = [
+            FinancialInstallment(
+                amount=Decimal("1000.00"),
+                due_date=datetime.date.today(),
+            )
+        ]
+
+        create_financial_entry(entry, installments)
+
+        installment = db.session.get(
+            FinancialInstallment, installments[0].id
+        )
+
+        payment = FinancialPayment(
+            financial_installment=installment,
+            payment_date=datetime.date.today(),
+            created_by=None,
+        )
+
+        assert create_financial_payment(payment) is False
+
+        assert installment.status == StatusFinancialInstallment.PENDING

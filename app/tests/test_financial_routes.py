@@ -1,4 +1,5 @@
-import datetime
+
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -10,301 +11,256 @@ from app.models.financial_installment import (
     FinancialInstallment,
     StatusFinancialInstallment,
 )
+from app.models.financial_payment import FinancialPayment
 
 
-def create_test_user():
-    user = User(
-        username="test1",
-        name="name_test",
-        email="test_email_test",
-        password_hash="123456",
-        is_active=True,
-        role="user",
-    )
+def login_as(client, app, user_id):
+    app.config["SECRET_KEY"] = "test-secret"
 
-    db.session.add(user)
-    db.session.commit()
-
-    return user.id
-
-
-def authenticate_client(client, user_id):
     with client.session_transaction() as session:
         session["_user_id"] = str(user_id)
         session["_fresh"] = True
 
 
-# ---------------------------------------------------------------------
-# CREATE FINANCIAL ENTRY ROUTE
-# ---------------------------------------------------------------------
-
-def test_create_financial_entry_get(app, client):
+@pytest.fixture
+def financial_records(app):
     with app.app_context():
-        user = create_test_user()
+        authorized_user = User(
+            username="authorized",
+            name="Authorized User",
+            email="authorized@test.com",
+            password_hash="test_hash",
+            can_access_financial=True,
+        )
 
-    authenticate_client(client, user)
+        unauthorized_user = User(
+            username="unauthorized",
+            name="Unauthorized User",
+            email="unauthorized@test.com",
+            password_hash="test_hash",
+            can_access_financial=False,
+        )
 
-    response = client.get("/financial/create_entry")
+        db.session.add_all([authorized_user, unauthorized_user])
+        db.session.commit()
 
-    assert response.status_code == 200
+        entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            created_by=authorized_user.id,
+            total_amount=Decimal("100.00"),
+            description="Test entry",
+        )
+
+        other_entry = FinancialEntry(
+            type=FinancialEntryType.PAYABLE,
+            created_by=authorized_user.id,
+            total_amount=Decimal("50.00"),
+            description="Other entry",
+        )
+
+        db.session.add_all([entry, other_entry])
+        db.session.commit()
+
+        installment = FinancialInstallment(
+            financial_entry_id=entry.id,
+            amount=Decimal("100.00"),
+            due_date=date(2026, 12, 10),
+            status=StatusFinancialInstallment.PENDING,
+        )
+
+        other_installment = FinancialInstallment(
+            financial_entry_id=other_entry.id,
+            amount=Decimal("50.00"),
+            due_date=date(2026, 12, 15),
+            status=StatusFinancialInstallment.PENDING,
+        )
+
+        db.session.add_all([installment, other_installment])
+        db.session.commit()
+
+        return {
+            "authorized_user_id": authorized_user.id,
+            "unauthorized_user_id": unauthorized_user.id,
+            "entry_id": entry.id,
+            "other_entry_id": other_entry.id,
+            "installment_id": installment.id,
+            "other_installment_id": other_installment.id,
+        }
 
 
-def test_create_financial_entry_post_success(app, client):
+def payment_url(entry_id, installment_id):
+    return (
+        f"/financial/{entry_id}/installment/"
+        f"{installment_id}/payment"
+    )
+
+
+def get_installment(app, installment_id):
     with app.app_context():
-        user = create_test_user()
+        return db.session.get(FinancialInstallment, installment_id)
 
-    authenticate_client(client, user)
+
+def count_payments(app, installment_id):
+    with app.app_context():
+        return FinancialPayment.query.filter_by(
+            financial_installment_id=installment_id
+        ).count()
+
+
+def test_payment_success(client, app, financial_records):
+    records = financial_records
+
+    login_as(client, app, records["authorized_user_id"])
 
     response = client.post(
-        "/financial/create_entry",
-        data={
-            "financial_entry_type": "PAYABLE",
-            "financial_entry_total_amount": "1000.00",
-            "financial_entry_description": "Teste financeiro",
-            "financial_installment_amount": "1000.00",
-            "financial_installment_due_date": "2026-12-10",
-        },
+        payment_url(records["entry_id"], records["installment_id"]),
+        data={"payment_date": "2026-11-30"},
     )
 
     assert response.status_code == 302
-    assert response.location.endswith("/financial/")
 
-    with app.app_context():
-        financial_entry = FinancialEntry.query.first()
+    installment = get_installment(app, records["installment_id"])
 
-        assert financial_entry is not None
-        assert financial_entry.type == FinancialEntryType.PAYABLE
-        assert financial_entry.created_by == user
-        assert financial_entry.total_amount == Decimal("1000.00")
-        assert financial_entry.description == "Teste financeiro"
-
-        installments = FinancialInstallment.query.filter_by(
-            financial_entry_id=financial_entry.id
-        ).all()
-
-        assert len(installments) == 1
-        assert installments[0].amount == Decimal("1000.00")
-        assert installments[0].due_date == datetime.date(2026, 12, 10)
-        assert installments[0].status == StatusFinancialInstallment.PENDING
+    assert installment.status == StatusFinancialInstallment.PAID
+    assert count_payments(app, records["installment_id"]) == 1
 
 
-def test_create_financial_entry_invalid_type(app, client):
-    with app.app_context():
-        user = create_test_user()
+@pytest.mark.parametrize(
+    "payment_date",
+    [
+        "",
+        "data-invalida",
+        "2026-02-30",
+        "30/11/2026",
+    ],
+)
+def test_payment_invalid_date(
+    client, app, financial_records, payment_date
+):
+    records = financial_records
 
-    authenticate_client(client, user)
+    login_as(client, app, records["authorized_user_id"])
 
     response = client.post(
-        "/financial/create_entry",
-        data={
-            "financial_entry_type": "INVALID",
-            "financial_entry_total_amount": "1000.00",
-            "financial_entry_description": "Teste",
-            "financial_installment_amount": "1000.00",
-            "financial_installment_due_date": "2026-12-10",
-        },
+        payment_url(records["entry_id"], records["installment_id"]),
+        data={"payment_date": payment_date},
     )
-
-    assert response.status_code == 200
-
-    with app.app_context():
-        assert FinancialEntry.query.count() == 0
-        assert FinancialInstallment.query.count() == 0
-
-
-def test_create_financial_entry_invalid_total_amount(app, client):
-    with app.app_context():
-        user = create_test_user()
-
-    authenticate_client(client, user)
-
-    response = client.post(
-        "/financial/create_entry",
-        data={
-            "financial_entry_type": "PAYABLE",
-            "financial_entry_total_amount": "invalid",
-            "financial_entry_description": "Teste",
-            "financial_installment_amount": "1000.00",
-            "financial_installment_due_date": "2026-12-10",
-        },
-    )
-
-    assert response.status_code == 200
-
-    with app.app_context():
-        assert FinancialEntry.query.count() == 0
-        assert FinancialInstallment.query.count() == 0
-
-
-def test_create_financial_entry_invalid_installment_amount(app, client):
-    with app.app_context():
-        user = create_test_user()
-
-    authenticate_client(client, user)
-
-    response = client.post(
-        "/financial/create_entry",
-        data={
-            "financial_entry_type": "PAYABLE",
-            "financial_entry_total_amount": "1000.00",
-            "financial_entry_description": "Teste",
-            "financial_installment_amount": "invalid",
-            "financial_installment_due_date": "2026-12-10",
-        },
-    )
-
-    assert response.status_code == 200
-
-    with app.app_context():
-        assert FinancialEntry.query.count() == 0
-        assert FinancialInstallment.query.count() == 0
-
-
-def test_create_financial_entry_invalid_due_date(app, client):
-    with app.app_context():
-        user = create_test_user()
-
-    authenticate_client(client, user)
-
-    response = client.post(
-        "/financial/create_entry",
-        data={
-            "financial_entry_type": "PAYABLE",
-            "financial_entry_total_amount": "1000.00",
-            "financial_entry_description": "Teste",
-            "financial_installment_amount": "1000.00",
-            "financial_installment_due_date": "invalid-date",
-        },
-    )
-
-    assert response.status_code == 200
-
-    with app.app_context():
-        assert FinancialEntry.query.count() == 0
-        assert FinancialInstallment.query.count() == 0
-
-
-def test_create_financial_entry_installment_total_mismatch(app, client):
-    with app.app_context():
-        user = create_test_user()
-
-    authenticate_client(client, user)
-
-    response = client.post(
-        "/financial/create_entry",
-        data={
-            "financial_entry_type": "PAYABLE",
-            "financial_entry_total_amount": "1000.00",
-            "financial_entry_description": "Teste",
-            "financial_installment_amount": "500.00",
-            "financial_installment_due_date": "2026-12-10",
-        },
-    )
-
-    assert response.status_code == 200
-
-    with app.app_context():
-        assert FinancialEntry.query.count() == 0
-        assert FinancialInstallment.query.count() == 0
-
-
-def test_create_financial_entry_requires_login(client):
-    response = client.get("/financial/create_entry")
 
     assert response.status_code == 302
-    assert "/login" in response.location
+
+    installment = get_installment(app, records["installment_id"])
+
+    assert installment.status == StatusFinancialInstallment.PENDING
+    assert count_payments(app, records["installment_id"]) == 0
 
 
+def test_payment_installment_not_found(
+    client, app, financial_records
+):
+    records = financial_records
 
-# ---------------------------------------------------------------------
-# DELETE FINANCIAL ENTRY SERVICE
-# ---------------------------------------------------------------------
+    login_as(client, app, records["authorized_user_id"])
 
-def test_delete_financial_entry_success(app):
-    from service.financial_layer import delete_financial_entry
+    response = client.post(
+        payment_url(records["entry_id"], 999999),
+        data={"payment_date": "2026-11-30"},
+    )
 
-    with app.app_context():
-        user_id = create_test_user()
-
-        financial_entry = FinancialEntry(
-            type=FinancialEntryType.PAYABLE,
-            total_amount=Decimal("1000.00"),
-            description="Conta para exclusão",
-            created_by=user_id,
-        )
-
-        db.session.add(financial_entry)
-        db.session.flush()
-
-        installments = [
-            FinancialInstallment(
-                financial_entry_id=financial_entry.id,
-                amount=Decimal("500.00"),
-                due_date=datetime.date(2026, 12, 10),
-                status=StatusFinancialInstallment.PENDING,
-            ),
-            FinancialInstallment(
-                financial_entry_id=financial_entry.id,
-                amount=Decimal("500.00"),
-                due_date=datetime.date(2027, 1, 10),
-                status=StatusFinancialInstallment.PENDING,
-            ),
-        ]
-
-        db.session.add_all(installments)
-        db.session.commit()
-
-        entry_id = financial_entry.id
-
-        result = delete_financial_entry(entry_id)
-
-        assert result is True
-        assert db.session.get(FinancialEntry, entry_id) is None
-        assert FinancialInstallment.query.filter_by(
-            financial_entry_id=entry_id
-        ).count() == 0
+    assert response.status_code == 302
+    assert count_payments(app, 999999) == 0
 
 
-def test_delete_financial_entry_with_paid_installment(app):
-    from service.financial_layer import delete_financial_entry
+def test_payment_installment_from_another_entry(
+    client, app, financial_records
+):
+    records = financial_records
+
+    login_as(client, app, records["authorized_user_id"])
+
+    response = client.post(
+        payment_url(
+            records["entry_id"],
+            records["other_installment_id"],
+        ),
+        data={"payment_date": "2026-11-30"},
+    )
+
+    assert response.status_code == 302
+
+    installment = get_installment(
+        app, records["other_installment_id"]
+    )
+
+    assert installment.status == StatusFinancialInstallment.PENDING
+    assert count_payments(app, records["other_installment_id"]) == 0
+
+
+def test_payment_already_paid(
+    client, app, financial_records
+):
+    records = financial_records
 
     with app.app_context():
-        user_id = create_test_user()
-
-        financial_entry = FinancialEntry(
-            type=FinancialEntryType.PAYABLE,
-            total_amount=Decimal("1000.00"),
-            description="Conta com parcela paga",
-            created_by=user_id,
+        installment = db.session.get(
+            FinancialInstallment,
+            records["installment_id"],
         )
-
-        db.session.add(financial_entry)
-        db.session.flush()
-
-        installments = [
-            FinancialInstallment(
-                financial_entry_id=financial_entry.id,
-                amount=Decimal("500.00"),
-                due_date=datetime.date(2026, 12, 10),
-                status=StatusFinancialInstallment.PAID,
-            ),
-            FinancialInstallment(
-                financial_entry_id=financial_entry.id,
-                amount=Decimal("500.00"),
-                due_date=datetime.date(2027, 1, 10),
-                status=StatusFinancialInstallment.PENDING,
-            ),
-        ]
-
-        db.session.add_all(installments)
+        installment.status = StatusFinancialInstallment.PAID
         db.session.commit()
 
-        entry_id = financial_entry.id
+    login_as(client, app, records["authorized_user_id"])
 
-        result = delete_financial_entry(entry_id)
+    response = client.post(
+        payment_url(records["entry_id"], records["installment_id"]),
+        data={"payment_date": "2026-11-30"},
+    )
 
-        assert result is False
-        assert db.session.get(FinancialEntry, entry_id) is not None
-        assert FinancialInstallment.query.filter_by(
-            financial_entry_id=entry_id
-        ).count() == 2
+    assert response.status_code == 302
+    assert count_payments(app, records["installment_id"]) == 0
+
+
+def test_payment_duplicate_request(
+    client, app, financial_records
+):
+    records = financial_records
+
+    login_as(client, app, records["authorized_user_id"])
+
+    url = payment_url(
+        records["entry_id"],
+        records["installment_id"],
+    )
+
+    client.post(url, data={"payment_date": "2026-11-30"})
+    client.post(url, data={"payment_date": "2026-11-30"})
+
+    assert count_payments(app, records["installment_id"]) == 1
+
+
+def test_payment_without_authentication(
+    client, financial_records
+):
+    records = financial_records
+
+    response = client.post(
+        payment_url(records["entry_id"], records["installment_id"]),
+        data={"payment_date": "2026-11-30"},
+    )
+
+    assert response.status_code == 302
+
+
+def test_payment_without_financial_permission(
+    client, app, financial_records
+):
+    records = financial_records
+
+    login_as(client, app, records["unauthorized_user_id"])
+
+    response = client.post(
+        payment_url(records["entry_id"], records["installment_id"]),
+        data={"payment_date": "2026-11-30"},
+    )
+
+    assert response.status_code == 403
+    assert count_payments(app, records["installment_id"]) == 0

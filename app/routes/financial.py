@@ -4,16 +4,23 @@ from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user
 
+from app.models.financial_payment import FinancialPayment
 from app.models.financial_installment import FinancialInstallment
 from app.models.financial_entry import FinancialEntry, FinancialEntryType
 
-from service.financial_layer import create_financial_entry, update_financial_entry, delete_financial_entry
+from service.financial_layer import (create_financial_entry,
+                                     update_financial_entry,
+                                     delete_financial_entry,
+                                     create_financial_payment)
+from app.decorators import financial_required
 
 
 financial_bp = Blueprint('financial', __name__, url_prefix='/financial')
 
+
 @financial_bp.route('/', methods=['GET'])
 @login_required
+@financial_required
 def index():
     financial_entry_data = FinancialEntry.query.all()
 
@@ -23,6 +30,7 @@ def index():
 
 @financial_bp.route('/<int:id>/info', methods=['GET'])
 @login_required
+@financial_required
 def info(id):
     financial_entry_data = FinancialEntry.query.get(id)
 
@@ -38,6 +46,7 @@ def info(id):
 
 @financial_bp.route('/create_entry', methods=['GET', 'POST'])
 @login_required
+@financial_required
 def create_entry():
     if request.method == 'GET':
         return render_template('financial/create_entry.html')
@@ -97,6 +106,7 @@ def create_entry():
 
 @financial_bp.route('/<int:id>/update_entry', methods=['GET', 'POST'])
 @login_required
+@financial_required
 def update_entry(id):
     if request.method == 'GET':
         financial_entry_data = FinancialEntry.query.get(id)
@@ -170,6 +180,7 @@ def update_entry(id):
 
 @financial_bp.route('/<int:id>/delete_entry', methods=['POST'])
 @login_required
+@financial_required
 def delete_entry(id):
     financial_entry_data = FinancialEntry.query.get(id)
 
@@ -180,3 +191,36 @@ def delete_entry(id):
     delete_financial_entry(financial_entry_data)
     return redirect(url_for('financial.index'))
 
+
+@financial_bp.route('/<int:entry_id>/installment/<int:installment_id>/payment', methods=['POST'])
+@login_required
+@financial_required
+def payment(entry_id, installment_id):
+
+    financial_installment_data = FinancialInstallment.query.get(installment_id)
+
+    if financial_installment_data is None:
+        flash('Parcela não encontrada.', 'danger')
+        return redirect(url_for('financial.info', id=entry_id))
+
+    if financial_installment_data.financial_entry_id != entry_id:
+        flash('Esta parcela não pertence a esta conta.', 'danger')
+        return redirect(url_for('financial.info', id=entry_id))
+
+    payment_date = request.form.get('payment_date', '').strip()
+
+    try:
+        payment_date = datetime.strptime(payment_date, "%Y-%m-%d").date()
+    except ValueError:
+        flash('Informe uma data de pagamento válida.', 'danger')
+        return redirect(url_for('financial.info', id=entry_id))
+
+    financial_payment = FinancialPayment(
+        financial_installment=financial_installment_data,
+        payment_date=payment_date,
+        created_by=current_user.id,
+    )
+
+    if create_financial_payment(financial_payment):
+        return redirect(url_for('financial.info', id=entry_id))
+    return redirect(url_for('financial.info', id=entry_id))
