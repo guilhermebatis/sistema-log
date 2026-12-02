@@ -44,3 +44,4 @@ class Vehicle(db.Model):
                           nullable=False)
 
     deliveries = db.relationship("Delivery", back_populates="vehicles")
+    operational_costs = db.relationship("OperationalCost", back_populates="vehicle")
