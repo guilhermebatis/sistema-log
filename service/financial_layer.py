@@ -138,7 +138,8 @@ def _validate_installments_total_update(
 
 
 def create_financial_entry(financial_entry: FinancialEntry,
-                           financial_installments: list[FinancialInstallment]):
+                           financial_installments: list[FinancialInstallment],
+                           commit=True):
 
     if not _validate_financial_entry_create(financial_entry):
         return False
@@ -147,18 +148,17 @@ def create_financial_entry(financial_entry: FinancialEntry,
     if not _validate_installments_total_create(financial_entry, financial_installments):
         return False
 
+    for financial_installment in financial_installments:
+        financial_installment.status = StatusFinancialInstallment.PENDING
+        financial_installment.financial_entry = financial_entry
+
+    db.session.add(financial_entry)
+    db.session.add_all(financial_installments)
+
+    if not commit:
+        return True
+
     try:
-        for financial_installment in financial_installments:
-            financial_installment.status = StatusFinancialInstallment.PENDING
-            financial_installment.financial_entry = financial_entry
-
-        db.session.add(financial_entry)
-
-        for financial_installment in financial_installments:
-            # pyrefly: ignore[bad-assignment]
-            financial_installment.financial_entry = financial_entry
-
-        db.session.add_all(financial_installments)
         db.session.commit()
         flash('Entrada financeira foi criada com sucesso', 'success')
         return True
