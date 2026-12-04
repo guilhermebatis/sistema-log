@@ -9,6 +9,11 @@ class FinancialEntryType(Enum):
     PAYABLE = "PAYABLE"
 
 
+class FinancialEntryStatus(Enum):
+    ACTIVE = "ACTIVE"
+    CANCELLED = "CANCELLED"
+
+
 class FinancialEntry(db.Model):
 
     __table_args__ = (
@@ -20,6 +25,11 @@ class FinancialEntry(db.Model):
     created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     total_amount = db.Column(db.Numeric(10, 2), nullable=False)
     description = db.Column(db.String(200), nullable=False)
+    status = db.Column(
+        db.Enum(FinancialEntryStatus, name="financial_entry_status"),
+        nullable=False,
+        default=FinancialEntryStatus.ACTIVE
+    )
     created_at = db.Column(db.DateTime(),
                            nullable=False,
                            default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

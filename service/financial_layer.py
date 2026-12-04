@@ -1,11 +1,12 @@
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.models.financial_entry import FinancialEntry
+from app.models.financial_entry import FinancialEntry, FinancialEntryStatus
 from app.models.financial_installment import FinancialInstallment, StatusFinancialInstallment
 from app.models.financial_payment import FinancialPayment
 from flask import flash
 from decimal import Decimal
+
 
 def _validate_financial_entry_create(financial_entry: FinancialEntry):
     if financial_entry.type is None:
@@ -47,7 +48,6 @@ def _validate_financial_entry_update(financial_entry: FinancialEntry):
 
 
 def _validate_financial_installment(financial_installments: list[FinancialInstallment]):
-
     if len(financial_installments) == 0:
         return False
 
@@ -66,8 +66,7 @@ def _validate_financial_installment(financial_installments: list[FinancialInstal
 
 
 def _validate_installments_total_create(financial_entry,
-                                 financial_installments: list[FinancialInstallment]):
-
+                                        financial_installments: list[FinancialInstallment]):
     total_amount = Decimal("0.00")
 
     for financial_installment in financial_installments:
@@ -81,14 +80,12 @@ def _validate_installments_total_create(financial_entry,
 
 
 def _validate_installments_total_update(
-    financial_entry_data: FinancialEntry,
-    financial_installments: list[FinancialInstallment],
-    new_total_amount: Decimal
+        financial_entry_data: FinancialEntry,
+        financial_installments: list[FinancialInstallment],
+        new_total_amount: Decimal
 ):
-
     financial_installments_data = financial_entry_data.financial_installments
     total_amount = Decimal("0.00")
-
 
     for financial_installment in financial_installments:
 
@@ -140,7 +137,6 @@ def _validate_installments_total_update(
 def create_financial_entry(financial_entry: FinancialEntry,
                            financial_installments: list[FinancialInstallment],
                            commit=True):
-
     if not _validate_financial_entry_create(financial_entry):
         return False
     if not _validate_financial_installment(financial_installments):
@@ -170,11 +166,15 @@ def create_financial_entry(financial_entry: FinancialEntry,
 
 
 def update_financial_entry(financial_entry: FinancialEntry,
-                           financial_installments: list[FinancialInstallment]):
-
+                           financial_installments: list[FinancialInstallment],
+                           commit=True):
     financial_entry_data = db.session.get(FinancialEntry, financial_entry.id)
 
     if not financial_entry_data:
+        return False
+
+    if financial_entry_data.status == FinancialEntryStatus.CANCELLED:
+        flash('Não e possivel modificar uma entrada financeira cancelada', 'danger')
         return False
 
     financial_installments_data = financial_entry_data.financial_installments
@@ -188,7 +188,7 @@ def update_financial_entry(financial_entry: FinancialEntry,
     if not _validate_installments_total_update(financial_entry_data,
                                                financial_installments,
                                                financial_entry.total_amount
-    ):
+                                               ):
         return False
 
     try:
@@ -227,6 +227,9 @@ def update_financial_entry(financial_entry: FinancialEntry,
         financial_entry_data.total_amount = financial_entry.total_amount
         financial_entry_data.description = financial_entry.description
 
+        if not commit:
+            return True
+
         db.session.commit()
 
         flash('Entrada financeira atualizada com sucesso!', 'success')
@@ -239,10 +242,9 @@ def update_financial_entry(financial_entry: FinancialEntry,
 
 
 def delete_financial_entry(financial_entry: FinancialEntry):
-
     for installment_data in financial_entry.financial_installments:
         if (installment_data.status == StatusFinancialInstallment.PAID
-            or installment_data.financial_payment is not None):
+                or installment_data.financial_payment is not None):
             flash('Não pode excluir a entrada financeira, pois ja tem uma parcela paga', 'danger')
             return False
 
@@ -257,7 +259,6 @@ def delete_financial_entry(financial_entry: FinancialEntry):
         return False
 
 
-
 def _validate_financial_payment(financial_payment: FinancialPayment):
     if financial_payment.financial_installment is None:
         flash('Não exitem pacelas pendentes', 'danger')
@@ -265,7 +266,9 @@ def _validate_financial_payment(financial_payment: FinancialPayment):
     if financial_payment.financial_installment.status == StatusFinancialInstallment.PAID:
         flash('Pagamento ja realizado', 'danger')
         return False
-
+    if financial_payment.financial_installment.financial_entry.status == FinancialEntryStatus.CANCELLED:
+        flash('Não e possivel pagar uma parcela que teve a conta cancelada', 'danger')
+        return False
     if financial_payment.payment_date is None:
         flash('O campo data do pagamento e obrigatorio', 'danger')
         return False

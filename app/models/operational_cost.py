@@ -1,7 +1,5 @@
 from enum import Enum
 
-from _pytest._code import source
-
 from app.extensions import db
 from sqlalchemy import CheckConstraint
 
