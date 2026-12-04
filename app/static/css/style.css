@@ -709,3 +709,107 @@ tr:hover {
     transform: translateY(0);
     box-shadow: none;
 }
+
+/* Custos operacionais */
+
+.form-header {
+    margin-bottom: 25px;
+}
+
+.form-header h1 {
+    color: #111827;
+    margin-bottom: 8px;
+}
+
+.form-header p,
+.form-section p {
+    color: #6B7280;
+    font-size: 14px;
+}
+
+.form-section {
+    margin-top: 30px;
+    padding: 20px;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+}
+
+.form-section h3 {
+    color: #111827;
+    margin-bottom: 10px;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.status {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.status.active {
+    color: #166534;
+    background: #DCFCE7;
+}
+
+.status.cancelled {
+    color: #991B1B;
+    background: #FEE2E2;
+}
+
+.status.paid {
+    color: #1D4ED8;
+    background: #DBEAFE;
+}
+
+.installments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.installment-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 15px;
+    padding: 15px;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    background: #FFFFFF;
+}
+
+.installment-row .field {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.paid-installment {
+    background: #F9FAFB;
+}
+
+@media (max-width: 768px) {
+    .installment-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .form-actions .btn,
+    .form-actions .cancel {
+        width: 100%;
+        text-align: center;
+    }
+}

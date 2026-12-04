@@ -88,3 +88,24 @@ def order_itens(authenticated_client):
 @pytest.fixture
 def vehicle(authenticated_client):
     return authenticated_client
+
+@pytest.fixture
+def financial_client(app):
+    with app.app_context():
+        user = User(
+            username="financial_user",
+            name="Financial User",
+            email="financial@test.com",
+            password_hash="test_hash",
+            can_access_financial=True,
+        )
+
+        db.session.add(user)
+        db.session.commit()
+
+        user_id = user.id
+
+    test_client = app.test_client()
+    login_as(test_client, app, user_id)
+
+    return test_client

@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page">
+
+    <div class="form-header">
+        <h1>Novo custo operacional</h1>
+        <p>Informe os dados do custo e o vencimento da primeira parcela.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('operational_cost.create') }}">
+
+        <div class="field">
+            <label for="description">Descrição</label>
+            <input
+                type="text"
+                id="description"
+                name="description"
+                placeholder="Ex.: Abastecimento do veículo"
+                value="{{ request.form.get('description', '') }}"
+                required>
+        </div>
+
+        <div class="field">
+            <label for="amount">Valor total</label>
+            <input
+                type="number"
+                id="amount"
+                name="amount"
+                min="0.01"
+                step="0.01"
+                placeholder="0,00"
+                value="{{ request.form.get('amount', '') }}"
+                required>
+        </div>
+
+        <div class="field">
+            <label for="category">Categoria</label>
+            <select id="category" name="category" required>
+                <option value="">Selecione uma categoria</option>
+
+                <option value="FUEL"
+                    {% if request.form.get('category') == 'FUEL' %}selected{% endif %}>
+                    Combustível
+                </option>
+
+                <option value="TOLL"
+                    {% if request.form.get('category') == 'TOLL' %}selected{% endif %}>
+                    Pedágio
+                </option>
+
+                <option value="INSURANCE"
+                    {% if request.form.get('category') == 'INSURANCE' %}selected{% endif %}>
+                    Seguro
+                </option>
+
+                <option value="MAINTENANCE"
+                    {% if request.form.get('category') == 'MAINTENANCE' %}selected{% endif %}>
+                    Manutenção
+                </option>
+
+                <option value="EMPLOYEE_EXPENSE"
+                    {% if request.form.get('category') == 'EMPLOYEE_EXPENSE' %}selected{% endif %}>
+                    Despesa com funcionário
+                </option>
+
+                <option value="OTHER"
+                    {% if request.form.get('category') == 'OTHER' %}selected{% endif %}>
+                    Outros
+                </option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="source">Origem do custo</label>
+            <select id="source" name="source" required>
+                <option value="">Selecione a origem</option>
+
+                <option value="DELIVERY"
+                    {% if request.form.get('source') == 'DELIVERY' %}selected{% endif %}>
+                    Entrega
+                </option>
+
+                <option value="VEHICLE"
+                    {% if request.form.get('source') == 'VEHICLE' %}selected{% endif %}>
+                    Veículo
+                </option>
+
+                <option value="DRIVER"
+                    {% if request.form.get('source') == 'DRIVER' %}selected{% endif %}>
+                    Motorista
+                </option>
+
+                <option value="GENERAL"
+                    {% if request.form.get('source') == 'GENERAL' %}selected{% endif %}>
+                    Geral
+                </option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="cost_date">Data do custo</label>
+            <input
+                type="date"
+                id="cost_date"
+                name="cost_date"
+                value="{{ request.form.get('cost_date', '') }}"
+                required>
+        </div>
+
+        <div class="form-section">
+            <h3>Vínculo do custo</h3>
+            <p>Preencha somente o identificador correspondente à origem selecionada.</p>
+
+            <div class="field">
+                <label for="delivery_id">ID da entrega</label>
+                <input
+                    type="number"
+                    id="delivery_id"
+                    name="delivery_id"
+                    min="1"
+                    value="{{ request.form.get('delivery_id', '') }}">
+            </div>
+
+            <div class="field">
+                <label for="vehicle_id">ID do veículo</label>
+                <input
+                    type="number"
+                    id="vehicle_id"
+                    name="vehicle_id"
+                    min="1"
+                    value="{{ request.form.get('vehicle_id', '') }}">
+            </div>
+
+            <div class="field">
+                <label for="driver_id">ID do motorista</label>
+                <input
+                    type="number"
+                    id="driver_id"
+                    name="driver_id"
+                    min="1"
+                    value="{{ request.form.get('driver_id', '') }}">
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3>Conta a pagar</h3>
+            <p>O sistema criará automaticamente uma conta financeira vinculada a este custo.</p>
+
+            <div class="field">
+                <label for="due_date">Vencimento da primeira parcela</label>
+                <input
+                    type="date"
+                    id="due_date"
+                    name="due_date"
+                    value="{{ request.form.get('due_date', '') }}"
+                    required>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('operational_cost.index') }}" class="cancel">
+                Voltar
+            </a>
+
+            <button type="submit" class="btn">
+                Salvar custo
+            </button>
+        </div>
+
+    </form>
+</div>
+
+<script>
+    const sourceField = document.getElementById('source');
+
+    const deliveryField = document.getElementById('delivery_id');
+    const vehicleField = document.getElementById('vehicle_id');
+    const driverField = document.getElementById('driver_id');
+
+    function updateSourceFields() {
+        const source = sourceField.value;
+
+        deliveryField.disabled = source !== 'DELIVERY';
+        vehicleField.disabled = source !== 'VEHICLE';
+        driverField.disabled = source !== 'DRIVER';
+
+        if (source !== 'DELIVERY') deliveryField.value = '';
+        if (source !== 'VEHICLE') vehicleField.value = '';
+        if (source !== 'DRIVER') driverField.value = '';
+    }
+
+    sourceField.addEventListener('change', updateSourceFields);
+    updateSourceFields();
+</script>
+{% endblock %}

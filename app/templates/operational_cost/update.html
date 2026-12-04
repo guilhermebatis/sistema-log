@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page">
+
+    <div class="form-header">
+        <h1>Editar custo operacional</h1>
+        <p>Atualize as informações do custo e suas parcelas pendentes.</p>
+    </div>
+
+    <form
+        method="POST"
+        action="{{ url_for('operational_cost.update', operational_cost_id=data.id) }}">
+
+        <div class="field">
+            <label for="description">Descrição</label>
+            <input
+                type="text"
+                id="description"
+                name="description"
+                value="{{ request.form.get('description', data.description) }}"
+                required>
+        </div>
+
+        <div class="field">
+            <label for="amount">Valor total</label>
+            <input
+                type="number"
+                id="amount"
+                name="amount"
+                min="0.01"
+                step="0.01"
+                value="{{ request.form.get('amount', data.amount) }}"
+                required>
+        </div>
+
+        <div class="field">
+            <label for="category">Categoria</label>
+            <select id="category" name="category" required>
+                <option value="FUEL" {% if data.category.value == 'FUEL' %}selected{% endif %}>Combustível</option>
+                <option value="TOLL" {% if data.category.value == 'TOLL' %}selected{% endif %}>Pedágio</option>
+                <option value="INSURANCE" {% if data.category.value == 'INSURANCE' %}selected{% endif %}>Seguro</option>
+                <option value="MAINTENANCE" {% if data.category.value == 'MAINTENANCE' %}selected{% endif %}>Manutenção</option>
+                <option value="EMPLOYEE_EXPENSE" {% if data.category.value == 'EMPLOYEE_EXPENSE' %}selected{% endif %}>Despesa com funcionário</option>
+                <option value="OTHER" {% if data.category.value == 'OTHER' %}selected{% endif %}>Outros</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="source">Origem</label>
+            <select id="source" name="source" required>
+                <option value="DELIVERY" {% if data.source.value == 'DELIVERY' %}selected{% endif %}>Entrega</option>
+                <option value="VEHICLE" {% if data.source.value == 'VEHICLE' %}selected{% endif %}>Veículo</option>
+                <option value="DRIVER" {% if data.source.value == 'DRIVER' %}selected{% endif %}>Motorista</option>
+                <option value="GENERAL" {% if data.source.value == 'GENERAL' %}selected{% endif %}>Geral</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="cost_date">Data do custo</label>
+            <input
+                type="date"
+                id="cost_date"
+                name="cost_date"
+                value="{{ request.form.get('cost_date', data.cost_date.strftime('%Y-%m-%d')) }}"
+                required>
+        </div>
+
+        <div class="form-section">
+            <h3>Vínculo do custo</h3>
+
+            <div class="field">
+                <label for="delivery_id">ID da entrega</label>
+                <input
+                    type="number"
+                    id="delivery_id"
+                    name="delivery_id"
+                    min="1"
+                    value="{{ request.form.get('delivery_id', data.delivery_id or '') }}">
+            </div>
+
+            <div class="field">
+                <label for="vehicle_id">ID do veículo</label>
+                <input
+                    type="number"
+                    id="vehicle_id"
+                    name="vehicle_id"
+                    min="1"
+                    value="{{ request.form.get('vehicle_id', data.vehicle_id or '') }}">
+            </div>
+
+            <div class="field">
+                <label for="driver_id">ID do motorista</label>
+                <input
+                    type="number"
+                    id="driver_id"
+                    name="driver_id"
+                    min="1"
+                    value="{{ request.form.get('driver_id', data.driver_id or '') }}">
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3>Parcelas da conta a pagar</h3>
+            <p>
+                Parcelas pagas não podem ser alteradas ou removidas.
+                O total das parcelas deve corresponder ao valor do custo.
+            </p>
+
+            {% set installments = data.financial_entry.financial_installments %}
+
+            <div class="installments-list">
+
+                {% for installment in installments %}
+                    {% if installment.status.value == 'PAID' %}
+                        <div class="installment-row paid-installment">
+                            <div class="field">
+                                <label>Parcela paga</label>
+                                <input
+                                    type="text"
+                                    value="R$ {{ '%.2f'|format(installment.amount|float) }}"
+                                    readonly>
+                            </div>
+
+                            <div class="field">
+                                <label>Vencimento</label>
+                                <input
+                                    type="text"
+                                    value="{{ installment.due_date.strftime('%d/%m/%Y') }}"
+                                    readonly>
+                            </div>
+
+                            <span class="status paid">Paga</span>
+                        </div>
+                    {% else %}
+                        <div class="installment-row">
+                            <div class="field">
+                                <label>Valor da parcela</label>
+                                <input
+                                    type="number"
+                                    name="financial_installment_amounts"
+                                    min="0.01"
+                                    step="0.01"
+                                    value="{{ installment.amount }}"
+                                    required>
+                            </div>
+
+                            <div class="field">
+                                <label>Vencimento</label>
+                                <input
+                                    type="date"
+                                    name="financial_installments_due_dates"
+                                    value="{{ installment.due_date.strftime('%Y-%m-%d') }}"
+                                    required>
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+
+            </div>
+
+            <button type="button" class="action-btn edit-btn" id="add-installment">
+                Adicionar parcela
+            </button>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('operational_cost.index') }}" class="cancel">
+                Voltar
+            </a>
+
+            <button type="submit" class="btn">
+                Salvar alterações
+            </button>
+        </div>
+
+    </form>
+</div>
+
+<script>
+    const addInstallmentButton = document.getElementById('add-installment');
+    const installmentsList = document.querySelector('.installments-list');
+
+    addInstallmentButton.addEventListener('click', function () {
+        const row = document.createElement('div');
+        row.className = 'installment-row';
+
+        row.innerHTML = `
+            <div class="field">
+                <label>Valor da parcela</label>
+                <input
+                    type="number"
+                    name="financial_installment_amounts"
+                    min="0.01"
+                    step="0.01"
+                    placeholder="0,00"
+                    required>
+            </div>
+
+            <div class="field">
+                <label>Vencimento</label>
+                <input
+                    type="date"
+                    name="financial_installments_due_dates"
+                    required>
+            </div>
+
+            <button type="button" class="delete-btn remove-installment">
+                Remover
+            </button>
+        `;
+
+        installmentsList.appendChild(row);
+    });
+
+    installmentsList.addEventListener('click', function (event) {
+        if (event.target.classList.contains('remove-installment')) {
+            event.target.closest('.installment-row').remove();
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+
+    <div class="top-bar">
+        <div>
+            <h1>Custos operacionais</h1>
+            <p>Gerencie os custos relacionados à operação logística.</p>
+        </div>
+
+        <a href="{{ url_for('operational_cost.create') }}" class="btn">
+            Novo custo
+        </a>
+    </div>
+
+    <div class="table-container">
+
+        {% if data %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Descrição</th>
+                        <th>Categoria</th>
+                        <th>Origem</th>
+                        <th>Data</th>
+                        <th>Valor</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cost in data %}
+                        <tr>
+                            <td>{{ cost.description }}</td>
+
+                            <td>
+                                {% if cost.category.value == 'FUEL' %}
+                                    Combustível
+                                {% elif cost.category.value == 'TOLL' %}
+                                    Pedágio
+                                {% elif cost.category.value == 'INSURANCE' %}
+                                    Seguro
+                                {% elif cost.category.value == 'MAINTENANCE' %}
+                                    Manutenção
+                                {% elif cost.category.value == 'EMPLOYEE_EXPENSE' %}
+                                    Despesa com funcionário
+                                {% else %}
+                                    Outros
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if cost.source.value == 'DELIVERY' %}
+                                    Entrega
+                                {% elif cost.source.value == 'VEHICLE' %}
+                                    Veículo
+                                {% elif cost.source.value == 'DRIVER' %}
+                                    Motorista
+                                {% else %}
+                                    Geral
+                                {% endif %}
+                            </td>
+
+                            <td>{{ cost.cost_date.strftime('%d/%m/%Y') }}</td>
+
+                            <td>
+                                R$ {{ "%.2f"|format(cost.amount|float) }}
+                            </td>
+
+                            <td>
+                                {% if cost.status.value == 'ACTIVE' %}
+                                    <span class="status active">Ativo</span>
+                                {% else %}
+                                    <span class="status cancelled">Cancelado</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <div class="actions">
+
+                                    <a
+                                        href="{{ url_for('operational_cost.update', operational_cost_id=cost.id) }}"
+                                        class="action-btn edit-btn">
+                                        Editar
+                                    </a>
+
+                                    {% if cost.status.value == 'ACTIVE' %}
+                                        <form
+                                            action="{{ url_for('operational_cost.cancel', operational_cost_id=cost.id) }}"
+                                            method="POST"
+                                            onsubmit="return confirm('Deseja realmente cancelar este custo operacional?');">
+
+                                            <button type="submit" class="btn-action btn-danger">
+                                                Cancelar
+                                            </button>
+                                        </form>
+                                    {% endif %}
+
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        {% else %}
+            <div class="empty">
+                <h3>Nenhum custo operacional cadastrado</h3>
+                <p>Cadastre o primeiro custo para começar a controlar as despesas da operação.</p>
+
+                <a href="{{ url_for('operational_cost.create') }}" class="btn">
+                    Cadastrar custo
+                </a>
+            </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}
