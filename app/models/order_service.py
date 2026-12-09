@@ -37,10 +37,13 @@ class OrderService(db.Model):
     status = db.Column(db.Enum(OrderStatus, name="order_status"),
                        nullable=False,
                        default=OrderStatus.PENDING)
+    financial_entry_id = db.Column(db.ForeignKey("financial_entry.id"), unique=True)
 
+    #ROM
     client = db.relationship("Client", back_populates="orders_service")
     order_items = db.relationship("OrderItem", back_populates="order")
     deliveries = db.relationship("Delivery", back_populates="order_service")
+    financial_entry = db.relationship("FinancialEntry", back_populates="order_service", uselist=False)
 
 
     def calculate_totals(self):
@@ -60,7 +63,7 @@ class OrderService(db.Model):
 class OrderItem(db.Model):
 
     __table_args__ = (
-        CheckConstraint("quantity >= 0", name="ck_order_item_quantity_nonnegative"),
+        CheckConstraint("quantity > 0", name="ck_order_item_quantity_nonnegative"),
         CheckConstraint("weight >= 0", name="ck_order_item_weight_nonnegative"),
         CheckConstraint("cubage >= 0", name="ck_order_item_cubage_nonnegative"),
         CheckConstraint("price_item >= 0", name="ck_order_item_price_item_nonnegative"),

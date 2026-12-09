@@ -40,3 +40,4 @@ class FinancialEntry(db.Model):
                                              back_populates="financial_entry",
                                              cascade="all, delete-orphan",)
     operational_cost = db.relationship("OperationalCost", back_populates="financial_entry", uselist=False)
+    order_service = db.relationship("OrderService", back_populates="financial_entry", uselist=False)

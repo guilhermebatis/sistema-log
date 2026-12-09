@@ -94,7 +94,6 @@ def update_order_item(order_item_id):
             flash('Não foi possivel achar o item da order', 'danger')
             return redirect(url_for('order_items.index'))
 
-        order_item_order_service_id = request.form.get('order_service_id', '').strip()
         order_item_quantity = request.form.get('quantity', '').strip()
         order_item_description = request.form.get('description', '').strip()
         order_item_weight = request.form.get('weight', '').strip()
@@ -102,7 +101,6 @@ def update_order_item(order_item_id):
         order_item_price_item = request.form.get('price_item', '').strip()
 
         try:
-            order_item_order_service_id = int(order_item_order_service_id)
             order_item_quantity = int(order_item_quantity)
             order_item_weight = Decimal(order_item_weight)
             order_item_cubage = Decimal(order_item_cubage)
@@ -111,15 +109,18 @@ def update_order_item(order_item_id):
             flash('Não foi possivel atualizar o item da ordem', 'danger')
             return redirect(url_for('order_items.update_order_item', order_item_id=order_item_id))
 
-        data.order_service_id = order_item_order_service_id
-        data.quantity = order_item_quantity
-        data.description = order_item_description
-        data.weight = order_item_weight
-        data.cubage = order_item_cubage
-        data.price_item = order_item_price_item
+        order_item_up = OrderItem(
+            id = data.id,
+            order_service_id = data.order_service_id,
+            quantity = order_item_quantity,
+            description = order_item_description,
+            weight = order_item_weight,
+            cubage = order_item_cubage,
+            price_item = order_item_price_item,
+        )
 
-        if update_order_item_service(data):
-            return redirect(url_for('orders.order_info', order_id=order_item_order_service_id))
+        if update_order_item_service(order_item_up):
+            return redirect(url_for('orders.order_info', order_id=data.order_service_id))
         else:
             return redirect(url_for('order_items.update_order_item', order_item_id=order_item_id))
 
@@ -129,7 +130,5 @@ def update_order_item(order_item_id):
 def delete_order_item(order_item_id):
     data = db.session.get(OrderItem, order_item_id)
 
-    if delete_order_item_service(data):
-        return redirect(url_for('order_items.index'))
-    else:
-        return redirect(url_for('order_items.index'))
+    delete_order_item_service(data)
+    return redirect(url_for('order_items.index'))

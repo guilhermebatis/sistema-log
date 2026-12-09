@@ -3,7 +3,8 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 from app import db
 from app.models.order_service import OrderService, OrderStatus
 from app.models.client import Client
-from service.order_layer import create_order_service, update_order_service, delete_order_service
+from service.order_layer import (create_order_service, update_order_service,
+                                 delete_order_service, quotation_order_service)
 from decimal import Decimal
 from flask_login import login_required
 
@@ -48,14 +49,12 @@ def create_order():
     order_origin = request.form.get('origin', '')
     order_destination = request.form.get('destination', '')
     order_distance = request.form.get('distance', '')
-    order_price = request.form.get('price', '')
-    order_status = request.form.get('status', '')
+    order_price = request.form.get('price', '0')
 
     try:
         order_client_id = int(order_client_id)
         order_distance = Decimal(order_distance)
         order_price = Decimal(order_price)
-        order_status = OrderStatus(order_status)
 
     except (ValueError, TypeError):
         flash('Erro ao criar a ordem de serviço', 'danger')
@@ -67,7 +66,7 @@ def create_order():
         destination=order_destination,
         distance=order_distance,
         price=order_price,
-        status=order_status,
+        status=OrderStatus.PENDING,
     )
 
     if create_order_service(order_service):
@@ -104,12 +103,10 @@ def update_order(order_id):
         order_origin = request.form.get('origin', '')
         order_destination = request.form.get('destination', '')
         order_distance = request.form.get('distance', '')
-        order_status = request.form.get('status', '')
 
         try:
             order_client_id = int(order_client_id)
             order_distance = float(order_distance)
-            order_status = OrderStatus(order_status)
         except ValueError:
             flash('Error ao criar a ordem de serviço', 'danger')
             return redirect(url_for('orders.update_order', order_id=order_id))
@@ -118,7 +115,6 @@ def update_order(order_id):
         data.origin = order_origin
         data.destination = order_destination
         data.distance = order_distance
-        data.status = order_status
 
         if update_order_service(data):
             return redirect(url_for('orders.index'))
@@ -136,3 +132,16 @@ def delete_order(order_id):
         return redirect(url_for('orders.index'))
     else:
         return redirect(url_for('orders.index'))
+
+
+@orders_bp.route('/<int:order_id>/quotation', methods=['POST'])
+@login_required
+def quotation_order(order_id):
+    order_data = db.session.get(OrderService, order_id)
+
+    if not order_data:
+        flash('Ordem de serviço não encontrada.', 'danger')
+        return redirect(url_for('orders.index'))
+
+    quotation_order_service(order_data)
+    return redirect(url_for('orders.order_info', order_id=order_id))
