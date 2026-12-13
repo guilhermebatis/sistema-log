@@ -36,29 +36,32 @@ def info(id):
                            delivery_itens=delivery_itens_data)
 
 
-@delivery_itens_bp.route('/create', methods=['GET', 'POST'])
+@delivery_itens_bp.route('/create/<int:delivery_id>', methods=['GET', 'POST'])
 @login_required
-def create_delivery_itens():
+def create_delivery_itens(delivery_id):
     if request.method == 'GET':
-        deliveries_data  = db.session.query(Delivery).all()
-        order_items_data  = db.session.query(OrderItem).all()
 
-        selected_delivery_id = request.args.get('delivery_id', type=int)
+        selected_delivery = db.session.get(Delivery, delivery_id)
 
-        return render_template('delivery_itens/create.html',
-                               deliveries=deliveries_data,
-                               order_items=order_items_data,
-                               selected_delivery_id=selected_delivery_id
-                               )
+        if not selected_delivery:
+            flash('Não foi possível localizar a entrega.', 'danger')
+            return redirect(url_for('delivery.index'))
+
+        order_items_data = selected_delivery.order_service.order_items
+
+
+        return render_template(
+            'delivery_itens/create.html',
+            order_items=order_items_data,
+            selected_delivery=selected_delivery
+        )
 
     if request.method == 'POST':
         delivery_itens_order_item_id = request.form.get('order_item_id', '').strip()
-        delivery_itens_delivery_id = request.form.get('delivery_id', '').strip()
         delivery_itens_quantity = request.form.get('quantity', '').strip()
 
         try:
             delivery_itens_order_item_id = int(delivery_itens_order_item_id)
-            delivery_itens_delivery_id = int(delivery_itens_delivery_id)
             delivery_itens_quantity = int(delivery_itens_quantity)
         except ValueError:
             flash('Não foi possivel criar o item da entrega, somente numeros nos campos numericos', 'danger')
@@ -66,12 +69,13 @@ def create_delivery_itens():
 
         new_delivery_itens = DeliveryItem(
             order_item_id = delivery_itens_order_item_id,
-            delivery_id = delivery_itens_delivery_id,
+            delivery_id=delivery_id,
             quantity = delivery_itens_quantity,
         )
 
         if create_delivery_item_service(new_delivery_itens):
-            return redirect(url_for('delivery.info', id=delivery_itens_delivery_id))
+
+            return redirect(url_for('delivery.info', id=delivery_id))
 
         return redirect(url_for('delivery_itens.create_delivery_itens'))
 
@@ -99,13 +103,9 @@ def update_delivery_itens(id):
     if request.method == 'POST':
 
 
-        delivery_itens_order_item_id = request.form.get('order_item_id', '').strip()
-        delivery_itens_delivery_id = request.form.get('delivery_id', '').strip()
         delivery_itens_quantity = request.form.get('quantity', '').strip()
 
         try:
-            delivery_itens_order_item_id = int(delivery_itens_order_item_id)
-            delivery_itens_delivery_id = int(delivery_itens_delivery_id)
             delivery_itens_quantity = int(delivery_itens_quantity)
 
         except ValueError:
@@ -114,13 +114,14 @@ def update_delivery_itens(id):
 
         delivery_item = DeliveryItem(
             id = id,
-            order_item_id = delivery_itens_order_item_id,
-            delivery_id = delivery_itens_delivery_id,
             quantity = delivery_itens_quantity,
         )
 
         if update_delivery_item_service(delivery_item):
-            return redirect(url_for('delivery.info', id=delivery_itens_delivery_id))
+
+            delivery_item_data = db.session.get(DeliveryItem, id)
+
+            return redirect(url_for('delivery.info', id=delivery_item_data.delivery_id))
         else:
             return redirect(url_for('delivery_itens.update_delivery_itens', id=id))
 
@@ -130,6 +131,6 @@ def update_delivery_itens(id):
 def delete_delivery_itens(id):
     delivery_item = db.session.get(DeliveryItem, id)
     if delete_delivery_item_service(delivery_item):
-        return redirect(url_for('delivery_itens.index'))
+        return redirect(url_for('delivery.info', id=delivery_item.delivery_id))
     else:
-        return redirect(url_for('delivery_itens.index', id=id))
+        return redirect(url_for('delivery.info', id=delivery_item.delivery_id))

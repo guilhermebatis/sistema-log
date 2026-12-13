@@ -19,7 +19,7 @@
                 Item da Ordem
             </label>
 
-            <select name="order_item_id" id="order_item_id" required>
+            <select name="order_item_id" id="order_item_id" disabled>
 
                 <option value="">
                     Selecione um item
@@ -50,41 +50,16 @@
 
         </div>
 
-
         <div class="field">
 
             <label for="delivery_id">
                 Entrega
             </label>
 
-            <select name="delivery_id" id="delivery_id" required>
-
-                <option value="">
-                    Selecione uma entrega
+            <select name="delivery_id" id="delivery_id" disabled>
+                <option value="{{ delivery_item.delivery_id }}" selected>
+                    #{{ delivery_item.delivery_id }}
                 </option>
-
-                {% for delivery_data in deliveries %}
-
-                    <option
-                        value="{{ delivery_data.id }}"
-                        {% if delivery_data.id == delivery_item.delivery_id %}
-                            selected
-                        {% endif %}
-                    >
-
-                        #{{ delivery_data.id }}
-
-                        {% if delivery_data.order_service %}
-                            -
-                            {{ delivery_data.order_service.origin }}
-                            →
-                            {{ delivery_data.order_service.destination }}
-                        {% endif %}
-
-                    </option>
-
-                {% endfor %}
-
             </select>
 
         </div>
@@ -101,9 +76,10 @@
                 type="number"
                 name="quantity"
                 id="quantity"
-                step="0.01"
-                min="0"
-                placeholder="Ex: 10"
+                step="1"
+                value="{{ delivery_item.quantity }}"
+                min="1"
+                required
             >
 
         </div>
@@ -116,7 +92,7 @@
             </button>
 
             <a
-                href="{{ url_for('delivery_itens.index') }}"
+                href="{{ url_for('delivery.index') }}"
                 class="btn cancel"
             >
                 Cancelar

@@ -1,7 +1,6 @@
 from app.extensions import db
 from enum import Enum
 from sqlalchemy import CheckConstraint
-from decimal import Decimal
 
 
 class StatusDelivery(Enum):
@@ -20,27 +19,23 @@ class Delivery(db.Model):
     status = db.Column(db.Enum(StatusDelivery, name="delivery_status"),
                        nullable=False,
                        default=StatusDelivery.PENDING)
-    driver_id = db.Column(db.Integer,
-                          db.ForeignKey("driver.id"),
-                          )
-    vehicle_id = db.Column(db.Integer,
-                           db.ForeignKey("vehicle.id"),
-                           )
-
     # ORM
-    delivery_itens = db.relationship("DeliveryItem", back_populates="delivery")
+    delivery_itens = db.relationship(
+        "DeliveryItem",
+        back_populates="delivery",
+        cascade="all, delete-orphan",
+        passive_deletes=True
+    )
     order_service = db.relationship(
         "OrderService", back_populates="deliveries")
-    driver = db.relationship("Driver", back_populates="deliveries")
-    vehicles = db.relationship("Vehicle", back_populates="deliveries")
     operational_costs = db.relationship("OperationalCost", back_populates="delivery")
 
 
 class DeliveryItem(db.Model):
 
     __table_args__ = (
-        CheckConstraint("weight > 0",name="weight_positive"),
-        CheckConstraint("cubage > 0",name="cubage_positive"),
+        CheckConstraint("weight >= 0",name="weight_positive"),
+        CheckConstraint("cubage >= 0",name="cubage_positive"),
         CheckConstraint('quantity > 0', name='quantity_positive'),
     )
 

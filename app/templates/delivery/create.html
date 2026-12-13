@@ -56,14 +56,6 @@
                     Pendente
                 </option>
 
-                <option value="IN_PROGRESS">
-                    Em andamento
-                </option>
-
-                <option value="COMPLETED">
-                    Concluída
-                </option>
-
                 <option value="CANCELLED">
                     Cancelada
                 </option>
@@ -71,61 +63,6 @@
                 <option value="FAILED">
                     Falhou
                 </option>
-
-            </select>
-        </div>
-
-
-        <div class="field">
-            <label for="driver_id">
-                Motorista
-            </label>
-
-            <select
-                name="driver_id"
-                id="driver_id"
-            >
-
-                <option value="">
-                    Nenhum motorista
-                </option>
-
-                {% for driver in drivers %}
-
-                    <option value="{{ driver.id }}">
-                        #{{ driver.id }} -
-                        {{ driver.name }}
-                    </option>
-
-                {% endfor %}
-
-            </select>
-        </div>
-
-
-        <div class="field">
-            <label for="vehicle_id">
-                Veículo
-            </label>
-
-            <select
-                name="vehicle_id"
-                id="vehicle_id"
-            >
-
-                <option value="">
-                    Nenhum veículo
-                </option>
-
-                {% for vehicle in vehicles %}
-
-                    <option value="{{ vehicle.id }}">
-                        #{{ vehicle.id }} -
-                        {{ vehicle.license_plate }} -
-                        {{ vehicle.model }}
-                    </option>
-
-                {% endfor %}
 
             </select>
         </div>

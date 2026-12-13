@@ -32,15 +32,18 @@ def _calculate_delivery_item_totals(delivery_item: DeliveryItem):
 
 
 def _validate_delivery_item(delivery_item: DeliveryItem):
-    if delivery_item.order_item_id is None:
-        flash('Não foi possivel criar o item da entrega, a precisa do item', 'danger')
-        return False
-    if delivery_item.delivery_id is None:
-        flash('Não foi possivel criar o item da entrega, a precisa da entrega', 'danger')
-        return False
+    if not delivery_item.id:
+        if delivery_item.order_item_id is None:
+            flash('Não foi possivel criar o item da entrega, a precisa do item', 'danger')
+            return False
+        if delivery_item.delivery_id is None:
+            flash('Não foi possivel criar o item da entrega, a precisa da entrega', 'danger')
+
+            return False
     if not delivery_item.quantity or delivery_item.quantity <= 0:
         flash('Não foi possivel criar o item da entrega, a quantidade precisa ser positiva', 'danger')
         return False
+
     return True
 
 
@@ -175,20 +178,16 @@ def update_delivery_item_service(delivery_item: DeliveryItem):
         flash('Erro ao localizar o item da entrega', 'danger')
         return False
 
-    if not _validate_delivery_item(delivery_item):
-        return False
-
-    if not _calculate_delivery_item_totals(delivery_item):
-        return False
-
-    if not _validate_delivery_item_relations_and_limits(delivery_item):
-        return False
-
-    data.order_item_id = delivery_item.order_item_id
-    data.delivery_id = delivery_item.delivery_id
-    data.weight = delivery_item.weight
     data.quantity = delivery_item.quantity
-    data.cubage = delivery_item.cubage
+
+    if not _validate_delivery_item(data):
+        return False
+
+    if not _calculate_delivery_item_totals(data):
+        return False
+
+    if not _validate_delivery_item_relations_and_limits(data):
+        return False
 
     try:
         db.session.commit()
@@ -223,40 +222,10 @@ def _validade_delivery_service(delivery: Delivery):
     order_service_data = db.session.get(OrderService, delivery.order_service_id)
 
     if order_service_data is None:
-        flash('Não foi possivel criar a entrega, precisa da ordem de serviço', 'danger')
+        flash('Não foi possivel localizar a ordem de serviço', 'danger')
         return False
     if delivery.status is None or delivery.status == '':
         delivery.status = StatusDelivery.PENDING
-
-    # MOTORISTA
-    if delivery.driver_id is not None:
-
-        driver = db.session.get(Driver, delivery.driver_id)
-
-        if not driver:
-            flash('Não foi possivel localizar o motorista')
-            return False
-        if driver.status == DriverStatus.UNAVAILABLE:
-            flash('O motorista não esta disponivel', 'danger')
-            return False
-        if driver.status == DriverStatus.IN_ROUTE:
-            flash('O motorista esta em rota de entrega', 'danger')
-            return False
-
-    #VEICULO
-    if delivery.vehicle_id is not None:
-
-        vehicle = db.session.get(Vehicle, delivery.vehicle_id)
-
-        if not vehicle:
-            flash('Não foi possivel localizar o veiculo')
-            return False
-        if vehicle.status == VehicleStatus.UNAVAILABLE:
-            flash('O veiculo não esta disponivel', 'danger')
-            return False
-        if vehicle.status == VehicleStatus.MAINTENANCE:
-            flash('O veiculo esta em manutenção', 'danger')
-            return False
 
     return True
 
@@ -279,26 +248,28 @@ def create_delivery_service(delivery: Delivery):
 
 def update_delivery_service(delivery: Delivery):
 
-    data = db.session.get(Delivery, delivery.id)
-    if not data:
-        flash('Não foi possivel localizar a entrega', 'danger')
-        return False
-
-    if not _validade_delivery_service(delivery):
-        return False
-
-    data.order_service_id = delivery.order_service_id
-    data.driver_id = delivery.driver_id
-    data.vehicle_id = delivery.vehicle_id
-
     try:
+        data = db.session.get(Delivery, delivery.id)
+
+        if not data:
+            flash('Não foi possivel localizar a entrega', 'danger')
+            return False
+
+        delivery.status = StatusDelivery(delivery.status)
+
+        if not _validade_delivery_service(delivery):
+            return False
+
         db.session.commit()
+
         flash('Entrega atualizada com sucesso', 'success')
         return True
-    except IntegrityError:
+
+    except (IntegrityError, ValueError):
         db.session.rollback()
-        flash('Error ao atualizar o entrega', 'danger')
+        flash('Erro ao atualizar a entrega', 'danger')
         return False
+
 
 
 def delete_delivery_service(delivery: Delivery):

@@ -7,7 +7,7 @@
     <div class="top-bar">
         <div>
             <h1>Novo Item de Entrega</h1>
-            <p>Associe um item da ordem a uma entrega.</p>
+            <p>Associe um item da ordem à entrega #{{ selected_delivery.id }}.</p>
         </div>
     </div>
 
@@ -45,43 +45,6 @@
 
         </div>
 
-
-        <div class="field">
-
-            <label for="delivery_id">
-                Entrega
-            </label>
-
-            <select name="delivery_id" id="delivery_id" required>
-
-                <option value="">
-                    Selecione uma entrega
-                </option>
-
-                {% for delivery in deliveries %}
-
-                       <option
-                            value="{{ delivery.id }}"
-                            {% if delivery.id == selected_delivery_id %}selected{% endif %}
-                        >
-
-                        #{{ delivery.id }}
-
-                        {% if delivery.order_service %}
-                            -
-                            {{ delivery.order_service.origin }}
-                            →
-                            {{ delivery.order_service.destination }}
-                        {% endif %}
-
-                    </option>
-
-                {% endfor %}
-
-            </select>
-
-        </div>
-
         <div class="field">
 
             <label for="quantity">
@@ -92,13 +55,13 @@
                 type="number"
                 name="quantity"
                 id="quantity"
-                step="0.01"
-                min="0"
+                step="1"
+                min="1"
                 placeholder="Ex: 10"
+                required
             >
 
         </div>
-
 
         <div class="form-actions">
 
@@ -107,7 +70,7 @@
             </button>
 
             <a
-                href="{{ url_for('delivery_itens.index') }}"
+                href="{{ url_for('delivery.info', id=selected_delivery.id) }}"
                 class="btn cancel"
             >
                 Cancelar
