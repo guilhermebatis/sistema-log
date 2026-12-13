@@ -57,34 +57,16 @@
             >
         </div>
 
-        <div class="field">
-            <label for="status">Status</label>
-
-            <select id="status" name="status" required>
-
-                <option value="">Selecione</option>
-
-                <option value="PENDING">
-                    Pendente
-                </option>
-
-                <option value="QUOTED">
-                    Cotado
-                </option>
-
-                <option value="IN_PROGRESS">
-                    Em andamento
-                </option>
-
-                <option value="COMPLETED">
-                    Concluído
-                </option>
-
-                <option value="CANCELLED">
-                    Cancelado
-                </option>
-
-            </select>
+            <div class="field">
+            <label for="distance">Preço</label>
+            <input
+                type="number"
+                id="price"
+                name="price"
+                step="0.01"
+                min="0"
+                required
+            >
         </div>
 
         <div class="form-actions">

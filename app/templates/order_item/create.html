@@ -94,29 +94,13 @@
         </div>
 
 
-        <div class="field">
-            <label for="price_item">
-                Preço do Item
-            </label>
-
-            <input
-                type="number"
-                name="price_item"
-                id="price_item"
-                min="0"
-                step="0.01"
-                required
-            >
-        </div>
-
-
         <button type="submit">
             Salvar alterações
         </button>
 
 
         <a
-            href="{{ url_for('order_items.index') }}"
+            href="{{ url_for('orders.index') }}"
             class="cancel"
         >
             Cancelar

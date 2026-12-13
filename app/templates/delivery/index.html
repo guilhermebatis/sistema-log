@@ -24,7 +24,9 @@
                     <th>Ordem de Serviço</th>
                     <th>Status</th>
                     <th>Motorista</th>
+                    <th>Status Motorista</th>
                     <th>Veículo</th>
+                    <th>Status Veículo</th>
                     <th>Ações</th>
                 </tr>
             </thead>
@@ -56,8 +58,24 @@
                     </td>
 
                     <td>
-                        {% if delivery.vehicles %}
-                            {{ delivery.vehicles.license_plate }}
+                        {% if delivery.driver %}
+                            {{ delivery.driver.status.value }}
+                        {% else %}
+                            Não atribuído
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if delivery.vehicle %}
+                            {{ delivery.vehicle.license_plate }}
+                        {% else %}
+                            Não atribuído
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if delivery.vehicle %}
+                            {{ delivery.vehicle.status.value }}
                         {% else %}
                             Não atribuído
                         {% endif %}

@@ -34,6 +34,7 @@ def _validate_order_for_quotation(order):
 
     return True
 
+
 def quotation_order_service(order):
     order_data = db.session.get(OrderService, order.id)
     if not order_data:
@@ -81,9 +82,11 @@ def _get_pending_order(order_service_id):
         flash('Ordem de serviço não encontrada.', 'danger')
         return None
 
-    if order.status != OrderStatus.PENDING:
+    if (order.status == OrderStatus.QUOTED or
+        order.status == OrderStatus.IN_PROGRESS or
+        order.status == OrderStatus.COMPLETED):
         flash('Não é possível modificar uma ordem que já foi cotada.', 'danger')
-        return None
+        return False
 
     return order
 
@@ -100,9 +103,6 @@ def _validade_order_item(order_item: OrderItem):
         return False
     if order_item.cubage is None or order_item.cubage < 0:
         flash('A cubagem não pode ser negativo', 'danger')
-        return False
-    if order_item.price_item is None or order_item.price_item  < 0:
-        flash('O preço do item não pode ser negativo', 'danger')
         return False
     return True
 
@@ -150,7 +150,6 @@ def update_order_item_service(order_item: OrderItem):
     data.description = order_item.description
     data.weight = order_item.weight
     data.cubage = order_item.cubage
-    data.price_item = order_item.price_item
 
     try:
         order.calculate_totals()
@@ -189,6 +188,9 @@ def delete_order_item_service(order_item: OrderItem):
 
 
 def _validate_order_service(order_service: OrderService):
+    if not order_service.client_id:
+        flash('O campo Cliente precisa ser preencido', 'danger')
+        return False
     if not order_service.origin or not order_service.destination:
         flash('O campo origem e destino precisam ser preencidos', 'danger')
         return False
@@ -234,12 +236,11 @@ def update_order_service(order_service: OrderService):
         return False
 
     data.client_id = order_service.client_id
-    data.weight_total = order_service.weight_total
-    data.cubage_total = order_service.cubage_total
     data.origin = order_service.origin
     data.destination = order_service.destination
     data.distance = order_service.distance
     data.price = order_service.price
+    data.status = order_service.status
 
     try:
         db.session.add(data)

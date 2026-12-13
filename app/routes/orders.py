@@ -45,16 +45,17 @@ def create_order():
         clients = db.session.query(Client).all()
         return render_template('orders/create.html', clients=clients)
 
-    order_client_id = request.form.get('client_id', '')
+    order_client_id = request.form.get('client_id') or None
     order_origin = request.form.get('origin', '')
     order_destination = request.form.get('destination', '')
     order_distance = request.form.get('distance', '')
     order_price = request.form.get('price', '0')
 
     try:
-        order_client_id = int(order_client_id)
+        order_client_id = int(order_client_id) if order_client_id else None
         order_distance = Decimal(order_distance)
         order_price = Decimal(order_price)
+
 
     except (ValueError, TypeError):
         flash('Erro ao criar a ordem de serviço', 'danger')
@@ -99,24 +100,32 @@ def update_order(order_id):
             flash('Ordem não localizado', 'danger')
             return redirect(url_for('orders.index'))
 
-        order_client_id = request.form.get('client_id', '')
+        order_client_id = request.form.get('client_id') or None
         order_origin = request.form.get('origin', '')
         order_destination = request.form.get('destination', '')
         order_distance = request.form.get('distance', '')
+        order_status = request.form.get('status', '')
+        order_price = request.form.get('price', '')
 
         try:
-            order_client_id = int(order_client_id)
+            order_client_id = int(order_client_id) if order_client_id else None
             order_distance = float(order_distance)
+            order_price = Decimal(order_price)
         except ValueError:
             flash('Error ao criar a ordem de serviço', 'danger')
             return redirect(url_for('orders.update_order', order_id=order_id))
 
-        data.client_id = order_client_id
-        data.origin = order_origin
-        data.destination = order_destination
-        data.distance = order_distance
+        order_update = OrderService(
+            id=order_id,
+            client_id=order_client_id,
+            origin=order_origin,
+            destination=order_destination,
+            distance=order_distance,
+            price=order_price,
+            status=order_status
+        )
 
-        if update_order_service(data):
+        if update_order_service(order_update):
             return redirect(url_for('orders.index'))
         else:
             return redirect(url_for('orders.update_order', order_id=order_id))

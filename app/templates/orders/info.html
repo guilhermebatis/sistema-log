@@ -163,7 +163,6 @@
                             <th>Quantidade</th>
                             <th>Peso unitário</th>
                             <th>Cubagem unitária</th>
-                            <th>Preço unitário</th>
                             <th>Ações</th>
                         </tr>
                     </thead>
@@ -178,7 +177,6 @@
                             <td>{{ item.quantity }}</td>
                             <td>{{ item.weight }} kg</td>
                             <td>{{ item.cubage }} m³</td>
-                            <td>R$ {{ "%.2f"|format(item.price_item) }}</td>
 
                             <td>
                                 {% if order_data.status.value == 'PENDING' %}

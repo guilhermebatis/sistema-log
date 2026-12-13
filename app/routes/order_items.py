@@ -35,14 +35,12 @@ def create_order_item():
         order_item_description = request.form.get('description', '').strip()
         order_item_weight = request.form.get('weight', '').strip()
         order_item_cubage = request.form.get('cubage', '').strip()
-        order_item_price_item = request.form.get('price_item', '').strip()
 
         try:
             order_item_order_service_id = int(order_item_order_service_id)
             order_item_quantity = int(order_item_quantity)
             order_item_weight = Decimal(order_item_weight)
             order_item_cubage = Decimal(order_item_cubage)
-            order_item_price_item = Decimal(order_item_price_item)
         except ValueError:
             flash('')
             return redirect(url_for('order_items.create_order_item'))
@@ -53,13 +51,11 @@ def create_order_item():
             description = order_item_description,
             weight = order_item_weight,
             cubage = order_item_cubage,
-            price_item = order_item_price_item,
         )
 
-        if create_order_item_service(order_item):
-            return redirect(url_for('orders.order_info', order_id=order_item_order_service_id))
-        else:
-            return redirect(url_for('order_items.create_order_item'))
+        create_order_item_service(order_item)
+        return redirect(url_for('orders.order_info', order_id=order_item_order_service_id))
+
 
 
 @order_items_bp.route("/<int:order_item_id>/update", methods=['GET', 'POST'])
@@ -98,13 +94,11 @@ def update_order_item(order_item_id):
         order_item_description = request.form.get('description', '').strip()
         order_item_weight = request.form.get('weight', '').strip()
         order_item_cubage = request.form.get('cubage', '').strip()
-        order_item_price_item = request.form.get('price_item', '').strip()
 
         try:
             order_item_quantity = int(order_item_quantity)
             order_item_weight = Decimal(order_item_weight)
             order_item_cubage = Decimal(order_item_cubage)
-            order_item_price_item = Decimal(order_item_price_item)
         except ValueError:
             flash('Não foi possivel atualizar o item da ordem', 'danger')
             return redirect(url_for('order_items.update_order_item', order_item_id=order_item_id))
@@ -116,7 +110,6 @@ def update_order_item(order_item_id):
             description = order_item_description,
             weight = order_item_weight,
             cubage = order_item_cubage,
-            price_item = order_item_price_item,
         )
 
         if update_order_item_service(order_item_up):
@@ -131,4 +124,4 @@ def delete_order_item(order_item_id):
     data = db.session.get(OrderItem, order_item_id)
 
     delete_order_item_service(data)
-    return redirect(url_for('order_items.index'))
+    return redirect(url_for('orders.order_info', order_id=data.order_service_id))
