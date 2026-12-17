@@ -7,6 +7,7 @@ class VehicleStatus(Enum):
     AVAILABLE = "AVAILABLE"
     MAINTENANCE = "MAINTENANCE"
     UNAVAILABLE = "UNAVAILABLE"
+    IN_ROUTE = "IN_ROUTE"
 
 
 class FuelType(Enum):
@@ -43,5 +44,5 @@ class Vehicle(db.Model):
     fuel_type = db.Column(db.Enum(FuelType, name="vehicle_fuel_type"),
                           nullable=False)
 
-    deliveries = db.relationship("Delivery", back_populates="vehicles")
     operational_costs = db.relationship("OperationalCost", back_populates="vehicle")
+    routes = db.relationship("Route", back_populates="vehicle")

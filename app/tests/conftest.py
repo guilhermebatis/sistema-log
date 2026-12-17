@@ -109,3 +109,8 @@ def financial_client(app):
     login_as(test_client, app, user_id)
 
     return test_client
+
+@pytest.fixture
+def route(authenticated_client):
+    return authenticated_client
+

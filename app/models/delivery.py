@@ -29,6 +29,7 @@ class Delivery(db.Model):
     order_service = db.relationship(
         "OrderService", back_populates="deliveries")
     operational_costs = db.relationship("OperationalCost", back_populates="delivery")
+    route_deliveries = db.relationship("RouteDelivery", back_populates="delivery")
 
 
 class DeliveryItem(db.Model):

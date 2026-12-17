@@ -31,5 +31,5 @@ class Driver(db.Model):
                        default=DriverStatus.AVAILABLE)
 
     #ROM
-    deliveries = db.relationship("Delivery", back_populates="driver")
     operational_costs = db.relationship("OperationalCost", back_populates="driver")
+    routes = db.relationship('Route', back_populates="driver")
