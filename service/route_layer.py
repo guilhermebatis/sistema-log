@@ -211,8 +211,24 @@ def _validate_route_delivery(route_delivery: RouteDelivery):
 
     data_route = db.session.get(Route, route_delivery.route_id)
 
+
     if not data_route:
         flash('Não foi possivel localizar a rota.', 'danger')
+        return False
+
+    query = db.session.query(RouteDelivery).join(Route).filter(
+        RouteDelivery.delivery_id == route_delivery.delivery_id,
+        Route.status.in_([
+            StatusRoute.PLANNED,
+            StatusRoute.IN_PROGRESS
+        ])
+    )
+
+    if route_delivery.id:
+        query = query.filter(RouteDelivery.id != route_delivery.id)
+
+    if query.first():
+        flash('Esta entrega já está vinculada a outra rota ativa.', 'warning')
         return False
 
     if data_route.status != StatusRoute.PLANNED:

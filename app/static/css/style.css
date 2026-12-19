@@ -596,38 +596,6 @@ tr:hover {
     font-weight: 700;
 }
 
-/* Responsividade */
-
-@media (max-width: 850px) {
-    .dashboard-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 550px) {
-    .dashboard-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .dashboard-user {
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    .dashboard-container {
-        margin: 25px auto;
-        padding: 0 16px;
-    }
-
-    .dashboard-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .dashboard-welcome h2 {
-        font-size: 24px;
-    }
-}
 
 .brand {
     text-decoration: none;
@@ -812,4 +780,32 @@ tr:hover {
         width: 100%;
         text-align: center;
     }
+}
+
+.form-actions .btn {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.top-bar .form-actions {
+    display: flex;
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+}
+
+.top-bar .form-actions .btn {
+    display: inline-flex;
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.message.warning {
+    background: #fef3c7;
+    color: #92400e;
 }

@@ -16,6 +16,7 @@ from app.routes.home import home_bp
 from app.routes.auth import auth_bp
 from app.routes.financial import financial_bp
 from app.routes.operational_cost import operational_cost_bp
+from app.routes.routes import routes_bp
 
 def create_app(test_config=None):
     # APP
@@ -50,5 +51,6 @@ def create_app(test_config=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(financial_bp)
     app.register_blueprint(operational_cost_bp)
+    app.register_blueprint(routes_bp)
 
     return app

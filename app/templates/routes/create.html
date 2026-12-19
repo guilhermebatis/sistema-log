@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="form-page">
+
+    <h1>Nova Rota</h1>
+
+    <form method="POST">
+
+        <div class="field">
+            <label for="route_driver_id">Motorista</label>
+
+            <select name="route_driver_id" id="route_driver_id">
+                <option value="">Nenhum motorista</option>
+
+                {% for driver in drivers %}
+                    <option value="{{ driver.id }}">
+                        {{ driver.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="route_vehicle_id">Veículo</label>
+
+            <select name="route_vehicle_id" id="route_vehicle_id">
+                <option value="">Nenhum veículo</option>
+
+                {% for vehicle in vehicles %}
+                    <option value="{{ vehicle.id }}">
+                        {{ vehicle.model }} - {{ vehicle.license_plate }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="route_departure_date">Data e horário de saída</label>
+
+            <input
+                type="datetime-local"
+                id="route_departure_date"
+                name="route_departure_date"
+                required
+            >
+        </div>
+
+        <div class="form-actions">
+
+            <button type="submit" class="btn">
+                Salvar
+            </button>
+
+            <a href="{{ url_for('routes.index') }}" class="btn cancel">
+                Cancelar
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

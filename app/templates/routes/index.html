@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container">
+
+    <div class="top-bar">
+        <h1>Rotas</h1>
+
+        <div>
+            <a href="{{ url_for('routes.create_route') }}" class="btn">
+                Nova Rota
+            </a>
+
+        </div>
+    </div>
+
+    <div class="table-container">
+
+        {% if data %}
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Motorista</th>
+                    <th>Veículo</th>
+                    <th>Saída</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for route in data %}
+                <tr>
+                    <td>{{ route.id }}</td>
+
+                    <td>
+                        {{ route.driver.name if route.driver else '-' }}
+                    </td>
+
+                    <td>
+                        {{ route.vehicle.model if route.vehicle else '-' }}
+                    </td>
+
+                    <td>
+                        {{ route.departure_date.strftime('%d/%m/%Y %H:%M') }}
+                    </td>
+
+                    <td>{{ route.status.value }}</td>
+
+                    <td class="actions">
+
+                        <a
+                            href="{{ url_for('routes.info', route_id=route.id) }}"
+                            class="action-btn edit-btn"
+                        >
+                            Detalhes
+                        </a>
+
+                        {% if route.status.value == 'PLANNED' %}
+
+                        <a
+                            href="{{ url_for('routes.update_route', route_id=route.id) }}"
+                            class="action-btn edit-btn"
+                        >
+                            Editar
+                        </a>
+
+                        <form
+                            action="{{ url_for('routes.cancell_route', route_id=route.id) }}"
+                            method="POST"
+                            style="display: inline;"
+                        >
+                            <button type="submit" class="action-btn delete-btn">
+                                Cancelar
+                            </button>
+                        </form>
+
+                        {% endif %}
+
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% else %}
+
+        <div class="empty">
+            <p>Nenhuma rota cadastrada.</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

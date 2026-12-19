@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="form-page">
+
+    <h1>Editar Entrega da Rota</h1>
+
+    <form method="POST">
+
+        <div class="field">
+            <label>Rota</label>
+
+            <input
+                type="text"
+                value="Rota #{{ data.route_id }}"
+                disabled
+            >
+        </div>
+
+        <div class="field">
+            <label for="route_delivery_delivery_id">Entrega</label>
+
+            <select
+                name="route_delivery_delivery_id"
+                id="route_delivery_delivery_id"
+                required
+            >
+                {% for delivery in data_delivery %}
+                    <option
+                        value="{{ delivery.id }}"
+                        {% if data.delivery_id == delivery.id %}selected{% endif %}
+                    >
+                        Entrega #{{ delivery.id }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="route_delivery_sequence">Sequência</label>
+
+            <input
+                type="number"
+                id="route_delivery_sequence"
+                name="route_delivery_sequence"
+                min="1"
+                step="1"
+                value="{{ data.sequence }}"
+                required
+            >
+        </div>
+
+        <div class="form-actions">
+
+            <button type="submit" class="btn">
+                Salvar alterações
+            </button>
+
+            <a
+                href="{{ url_for('routes.info', route_id=data.route_id) }}"
+                class="btn cancel"
+            >
+                Cancelar
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,311 @@
+
+from flask import Blueprint, render_template, request, redirect, url_for, flash
+
+from app.extensions import db
+from app.models import Delivery
+from app.models.Route import Route, RouteDelivery, StatusRoute
+from app.models.delivery import StatusDelivery
+from app.models.driver import Driver, DriverStatus
+from app.models.vehicle import Vehicle, VehicleStatus
+
+from service import route_layer
+
+from flask_login import login_required
+from datetime import datetime
+
+
+routes_bp = Blueprint('routes', __name__, url_prefix='/routes')
+
+
+@routes_bp.route('/')
+@login_required
+def index():
+    data = db.session.query(Route).all()
+    return render_template("routes/index.html", data=data)
+
+
+@routes_bp.route('/<int:route_id>/info')
+@login_required
+def info(route_id):
+    data = db.session.get(Route, route_id)
+
+    if not data:
+        flash('Rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    return render_template("routes/info.html", data=data)
+
+
+@routes_bp.route('/create', methods=['GET', 'POST'])
+@login_required
+def create_route():
+    if request.method == 'GET':
+        drivers = db.session.query(Driver).filter_by(
+            status=DriverStatus.AVAILABLE
+        ).all()
+
+        vehicles = db.session.query(Vehicle).filter_by(
+            status=VehicleStatus.AVAILABLE
+        ).all()
+
+        return render_template(
+            "routes/create.html",
+            drivers=drivers,
+            vehicles=vehicles
+        )
+
+    route_driver_id = request.form.get('route_driver_id', default=None)
+    route_vehicle_id = request.form.get('route_vehicle_id', default=None)
+    route_departure_date = request.form.get(
+        'route_departure_date', ''
+    ).strip()
+
+    try:
+        if route_driver_id:
+            route_driver_id = int(route_driver_id)
+
+        if route_vehicle_id:
+            route_vehicle_id = int(route_vehicle_id)
+
+        route_departure_date = datetime.strptime(
+            route_departure_date, "%Y-%m-%dT%H:%M"
+        )
+
+    except (ValueError, TypeError):
+        flash('Data de saída ou identificação dos recursos inválida.', 'danger')
+        return redirect(url_for('routes.create_route'))
+
+    route = Route(
+        driver_id=route_driver_id,
+        vehicle_id=route_vehicle_id,
+        status=StatusRoute.PLANNED,
+        departure_date=route_departure_date
+    )
+
+    if route_layer.create_route(route):
+        return redirect(url_for('routes.index'))
+
+    return redirect(url_for('routes.create_route'))
+
+
+@routes_bp.route('/<int:route_id>/update', methods=['GET', 'POST'])
+@login_required
+def update_route(route_id):
+    if request.method == "GET":
+        data_route = db.session.get(Route, route_id)
+
+        if not data_route:
+            flash('Rota não encontrada.', 'danger')
+            return redirect(url_for('routes.index'))
+
+        drivers = db.session.query(Driver).filter(
+            (Driver.status == DriverStatus.AVAILABLE) |
+            (Driver.id == data_route.driver_id)
+        ).all()
+
+        vehicles = db.session.query(Vehicle).filter(
+            (Vehicle.status == VehicleStatus.AVAILABLE) |
+            (Vehicle.id == data_route.vehicle_id)
+        ).all()
+
+        return render_template(
+            "routes/update.html",
+            data=data_route,
+            drivers=drivers,
+            vehicles=vehicles
+        )
+
+    route_driver_id = request.form.get('route_driver_id', default=None)
+    route_vehicle_id = request.form.get('route_vehicle_id', default=None)
+    route_departure_date = request.form.get(
+        'route_departure_date', ''
+    ).strip()
+
+    try:
+        if route_driver_id:
+            route_driver_id = int(route_driver_id)
+
+        if route_vehicle_id:
+            route_vehicle_id = int(route_vehicle_id)
+
+        route_departure_date = datetime.strptime(
+            route_departure_date, "%Y-%m-%dT%H:%M"
+        )
+
+    except (ValueError, TypeError):
+        flash('Data de saída ou identificação dos recursos inválida.', 'danger')
+        return redirect(
+            url_for('routes.update_route', route_id=route_id)
+        )
+
+    route = Route(
+        id=route_id,
+        driver_id=route_driver_id,
+        vehicle_id=route_vehicle_id,
+        departure_date=route_departure_date
+    )
+
+    if route_layer.update_route(route):
+        return redirect(url_for('routes.info', route_id=route_id))
+
+    return redirect(url_for('routes.update_route', route_id=route_id))
+
+
+@routes_bp.route('/<int:route_id>/cancel', methods=['POST'])
+@login_required
+def cancell_route(route_id):
+    data_route = db.session.get(Route, route_id)
+
+    if not data_route:
+        flash('Rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_layer.cancel_route(data_route)
+
+    return redirect(url_for('routes.index'))
+
+
+@routes_bp.route('/<int:route_id>/create_route_delivery', methods=['GET', 'POST'])
+@login_required
+def create_route_delivery(route_id):
+    if request.method == "GET":
+        data_route = db.session.get(Route, route_id)
+
+        if not data_route:
+            flash('Não foi possivel localizar a route', 'danger')
+            return redirect(url_for('routes.index'))
+
+        data_delivery = db.session.query(Delivery).filter(
+            (Delivery.status == StatusDelivery.PENDING) |
+            (Delivery.status == StatusDelivery.CANCELLED) |
+            (Delivery.status == StatusDelivery.FAILED)
+        ).all()
+
+        return render_template(
+            "routes/create_route_delivery.html",
+            data_route=data_route,
+            data_delivery=data_delivery
+        )
+
+    elif request.method == "POST":
+
+        route_delivery_delivery_id = request.form.get(
+            'route_delivery_delivery_id', ''
+        ).strip()
+
+        route_delivery_sequence = request.form.get(
+            'route_delivery_sequence', ''
+        ).strip()
+
+        try:
+            route_delivery_delivery_id = int(route_delivery_delivery_id)
+            route_delivery_sequence = int(route_delivery_sequence)
+
+        except (ValueError, TypeError):
+            flash('Identificação dos recursos ou sequência inválida.', 'danger')
+            return redirect(url_for('routes.create_route_delivery', route_id=route_id))
+
+        route_delivery = RouteDelivery(
+            route_id=route_id,
+            delivery_id=route_delivery_delivery_id,
+            sequence=route_delivery_sequence
+        )
+
+        if route_layer.create_route_delivery(route_delivery):
+            return redirect(
+                url_for('routes.info', route_id=route_id)
+            )
+
+        return redirect(url_for('routes.info', route_id=route_id))
+
+
+@routes_bp.route('/route_delivery/<int:route_delivery_id>/update', methods=['GET', 'POST'])
+@login_required
+def update_route_delivery(route_delivery_id):
+    if request.method == "GET":
+        data_route_delivery = db.session.get(
+            RouteDelivery, route_delivery_id
+        )
+
+        if not data_route_delivery:
+            flash('Entrega da rota não encontrada.', 'danger')
+            return redirect(url_for('routes.index'))
+
+        data_delivery = db.session.query(Delivery).filter(
+            (Delivery.status == StatusDelivery.PENDING) |
+            (Delivery.status == StatusDelivery.CANCELLED) |
+            (Delivery.status == StatusDelivery.FAILED) |
+            (Delivery.id == data_route_delivery.delivery_id)
+        ).all()
+
+        return render_template(
+            "routes/update_route_delivery.html",
+            data=data_route_delivery,
+            data_delivery=data_delivery
+        )
+
+    data_route_delivery = db.session.get(
+        RouteDelivery, route_delivery_id
+    )
+
+    if not data_route_delivery:
+        flash('Entrega da rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_delivery_delivery_id = request.form.get(
+        'route_delivery_delivery_id', ''
+    ).strip()
+
+    route_delivery_sequence = request.form.get(
+        'route_delivery_sequence', ''
+    ).strip()
+
+    try:
+        route_delivery_delivery_id = int(route_delivery_delivery_id)
+        route_delivery_sequence = int(route_delivery_sequence)
+
+    except (ValueError, TypeError):
+        flash('Identificação da entrega ou sequência inválida.', 'danger')
+        return redirect(
+            url_for(
+                'routes.update_route_delivery',
+                route_delivery_id=route_delivery_id
+            )
+        )
+
+    route_delivery = RouteDelivery(
+        id=route_delivery_id,
+        route_id=data_route_delivery.route_id,
+        delivery_id=route_delivery_delivery_id,
+        sequence=route_delivery_sequence
+    )
+
+    if route_layer.update_route_delivery(route_delivery):
+        return redirect(
+            url_for('routes.info', route_id=data_route_delivery.route_id)
+        )
+
+    return redirect(
+        url_for(
+            'routes.update_route_delivery',
+            route_delivery_id=route_delivery_id
+        )
+    )
+
+
+@routes_bp.route('/route_delivery/<int:route_delivery_id>/delete', methods=['POST'])
+@login_required
+def delete_route_delivery(route_delivery_id):
+    data_route_delivery = db.session.get(
+        RouteDelivery, route_delivery_id
+    )
+
+    if not data_route_delivery:
+        flash('Entrega da rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_id = data_route_delivery.route_id
+
+    route_layer.delete_route_delivery(data_route_delivery)
+
+    return redirect(url_for('routes.info', route_id=route_id))

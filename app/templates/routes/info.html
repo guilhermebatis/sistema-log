@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container">
+
+    <div class="top-bar">
+        <div class="form-actions">
+            {% if data.status.value == 'PLANNED' %}
+            <a href="{{ url_for('routes.update_route', route_id=data.id) }}" class="btn">
+                Editar Rota
+            </a>
+            {% endif %}
+
+            <a href="{{ url_for('routes.index') }}" class="btn cancel">
+                Voltar
+            </a>
+        </div>
+    </div>
+
+    <div class="table-container">
+
+        <h2>Informações da Rota</h2>
+
+        <table>
+            <tbody>
+                <tr>
+                    <th>ID</th>
+                    <td>{{ data.id }}</td>
+                </tr>
+
+                <tr>
+                    <th>Motorista</th>
+                    <td>{{ data.driver.name if data.driver else '-' }}</td>
+                </tr>
+
+                <tr>
+                    <th>Veículo</th>
+                    <td>
+                        {{ data.vehicle.model if data.vehicle else '-' }}
+                        {% if data.vehicle %}
+                            - {{ data.vehicle.license_plate }}
+                        {% endif %}
+                    </td>
+                </tr>
+
+                <tr>
+                    <th>Data de saída</th>
+                    <td>{{ data.departure_date.strftime('%d/%m/%Y %H:%M') }}</td>
+                </tr>
+
+                <tr>
+                    <th>Status</th>
+                    <td>{{ data.status.value }}</td>
+                </tr>
+
+                <tr>
+                    <th>Início</th>
+                    <td>
+                        {{ data.started_at.strftime('%d/%m/%Y %H:%M') if data.started_at else '-' }}
+                    </td>
+                </tr>
+
+                <tr>
+                    <th>Conclusão</th>
+                    <td>
+                        {{ data.finished_at.strftime('%d/%m/%Y %H:%M') if data.finished_at else '-' }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+    <div class="top-bar">
+        <h2>Entregas da Rota</h2>
+
+        {% if data.status.value == 'PLANNED' %}
+        <a href="{{ url_for('routes.create_route_delivery', route_id=data.id) }}"
+            class="btn">
+            Adicionar entrega à rota
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="table-container">
+
+        {% if data.route_deliveries %}
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Sequência</th>
+                    <th>ID da Entrega</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in data.route_deliveries|sort(attribute='sequence') %}
+                <tr>
+                    <td>{{ item.sequence }}</td>
+                    <td>{{ item.delivery_id }}</td>
+
+                    <td class="actions">
+
+                        {% if data.status.value == 'PLANNED' %}
+
+                        <a
+                            href="{{ url_for('routes.update_route_delivery', route_delivery_id=item.id) }}"
+                            class="action-btn edit-btn"
+                        >
+                            Editar
+                        </a>
+
+                        <form
+                            action="{{ url_for('routes.delete_route_delivery', route_delivery_id=item.id) }}"
+                            method="POST"
+                            style="display: inline;"
+                        >
+                            <button type="submit" class="action-btn delete-btn">
+                                Remover
+                            </button>
+                        </form>
+
+                        {% endif %}
+
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% else %}
+
+        <div class="empty">
+            <p>Nenhuma entrega associada a esta rota.</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}
