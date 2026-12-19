@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 import app.routes.routes as routes_module
@@ -356,9 +355,16 @@ def test_cancel_route_not_found(authenticated_client):
 # CREATE ROUTE DELIVERY
 # ==========================================================
 
-def test_create_route_delivery_get(authenticated_client):
+def test_create_route_delivery_get(
+    authenticated_client,
+    app
+):
+    with app.app_context():
+        route = make_route()
+        route_id = route.id
+
     response = authenticated_client.get(
-        "/routes/create_route_delivery"
+        f"/routes/{route_id}/create_route_delivery"
     )
 
     assert response.status_code == 200
@@ -389,9 +395,8 @@ def test_create_route_delivery_post_success(
     )
 
     response = authenticated_client.post(
-        "/routes/create_route_delivery",
+        f"/routes/{route_id}/create_route_delivery",
         data={
-            "route_delivery_route_id": str(route_id),
             "route_delivery_delivery_id": str(delivery_id),
             "route_delivery_sequence": "1"
         }
@@ -424,31 +429,38 @@ def test_create_route_delivery_service_failure(
     )
 
     response = authenticated_client.post(
-        "/routes/create_route_delivery",
+        f"/routes/{route_id}/create_route_delivery",
         data={
-            "route_delivery_route_id": str(route_id),
             "route_delivery_delivery_id": str(delivery_id),
             "route_delivery_sequence": "1"
         }
     )
 
     assert response.status_code == 302
-    assert response.location.endswith("/routes/")
+    assert response.location.endswith(
+        f"/routes/{route_id}/info"
+    )
 
 
-def test_create_route_delivery_invalid_data(authenticated_client):
+def test_create_route_delivery_invalid_data(
+    authenticated_client,
+    app
+):
+    with app.app_context():
+        route = make_route()
+        route_id = route.id
+
     response = authenticated_client.post(
-        "/routes/create_route_delivery",
+        f"/routes/{route_id}/create_route_delivery",
         data={
-            "route_delivery_route_id": "abc",
-            "route_delivery_delivery_id": "1",
+            "route_delivery_delivery_id": "abc",
             "route_delivery_sequence": "1"
         }
     )
 
     assert response.status_code == 302
     assert response.location.endswith(
-        "/routes/create_route_delivery"
+        f"/routes/{route_id}/create_route_delivery"
     )
 
 
@@ -519,7 +531,6 @@ def test_update_route_delivery_post_success(
 
     assert called["route_delivery"].id == route_delivery_id
     assert called["route_delivery"].route_id == route_id
-
 
 
 def test_update_route_delivery_service_failure(
@@ -631,6 +642,192 @@ def test_delete_route_delivery_success(
 def test_delete_route_delivery_not_found(authenticated_client):
     response = authenticated_client.post(
         "/routes/route_delivery/999/delete"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/routes/")
+
+
+# ==========================================================
+# START ROUTE
+# ==========================================================
+
+def test_start_route_success(
+    authenticated_client,
+    app,
+    monkeypatch
+):
+    with app.app_context():
+        route = make_route()
+        route_id = route.id
+
+    called = {}
+
+    def fake_start_route(route):
+        called["route"] = route
+        return True
+
+    monkeypatch.setattr(
+        routes_module.route_layer,
+        "start_route",
+        fake_start_route
+    )
+
+    response = authenticated_client.post(
+        f"/routes/{route_id}/start_route"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith(
+        f"/routes/{route_id}/info"
+    )
+    assert called["route"].id == route_id
+
+
+def test_start_route_not_found(authenticated_client):
+    response = authenticated_client.post(
+        "/routes/999/start_route"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/routes/")
+
+
+# ==========================================================
+# COMPLETED ROUTE
+# ==========================================================
+
+def test_completed_route_success(
+    authenticated_client,
+    app,
+    monkeypatch
+):
+    with app.app_context():
+        route = make_route()
+        route_id = route.id
+
+    called = {}
+
+    def fake_completed_route(route):
+        called["route"] = route
+        return True
+
+    monkeypatch.setattr(
+        routes_module.route_layer,
+        "completed_route",
+        fake_completed_route
+    )
+
+    response = authenticated_client.post(
+        f"/routes/{route_id}/completed_route"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith(
+        f"/routes/{route_id}/info"
+    )
+    assert called["route"].id == route_id
+
+
+def test_completed_route_not_found(authenticated_client):
+    response = authenticated_client.post(
+        "/routes/999/completed_route"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/routes/")
+
+
+# ==========================================================
+# COMPLETE ROUTE DELIVERY
+# ==========================================================
+
+def test_complete_route_delivery_success(
+    authenticated_client,
+    app,
+    monkeypatch
+):
+    with app.app_context():
+        route_delivery = make_route_delivery()
+
+        route_delivery_id = route_delivery.id
+        route_id = route_delivery.route_id
+
+    called = {}
+
+    def fake_complete_route_delivery(route_delivery):
+        called["route_delivery"] = route_delivery
+        return True
+
+    monkeypatch.setattr(
+        routes_module.route_layer,
+        "complete_route_delivery",
+        fake_complete_route_delivery
+    )
+
+    response = authenticated_client.post(
+        f"/routes/route_delivery/{route_delivery_id}/complete_route_delivery"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith(
+        f"/routes/{route_id}/info"
+    )
+
+    assert called["route_delivery"].id == route_delivery_id
+
+
+def test_complete_route_delivery_not_found(authenticated_client):
+    response = authenticated_client.post(
+        "/routes/route_delivery/999/complete_route_delivery"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/routes/")
+
+
+# ==========================================================
+# FAIL ROUTE DELIVERY
+# ==========================================================
+
+def test_fail_route_delivery_success(
+    authenticated_client,
+    app,
+    monkeypatch
+):
+    with app.app_context():
+        route_delivery = make_route_delivery()
+
+        route_delivery_id = route_delivery.id
+        route_id = route_delivery.route_id
+
+    called = {}
+
+    def fake_fail_route_delivery(route_delivery):
+        called["route_delivery"] = route_delivery
+        return True
+
+    monkeypatch.setattr(
+        routes_module.route_layer,
+        "fail_route_delivery",
+        fake_fail_route_delivery
+    )
+
+    response = authenticated_client.post(
+        f"/routes/route_delivery/{route_delivery_id}/fail_route_delivery"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith(
+        f"/routes/{route_id}/info"
+    )
+
+    assert called["route_delivery"].id == route_delivery_id
+
+
+def test_fail_route_delivery_not_found(authenticated_client):
+    response = authenticated_client.post(
+        "/routes/route_delivery/999/fail_route_delivery"
     )
 
     assert response.status_code == 302

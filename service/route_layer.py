@@ -1,12 +1,13 @@
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Route, Vehicle, Driver, vehicle
+from app.models.delivery import StatusDelivery, Delivery
 from app.models.Route import Route, RouteDelivery, StatusRoute
 from app.models.driver import Driver, DriverStatus
 from app.models.vehicle import Vehicle, VehicleStatus
 from flask import flash
 from app.extensions import db
-
+from datetime import datetime
 
 def _validate_route(route: Route):
     if route is None:
@@ -200,6 +201,93 @@ def cancel_route(route: Route):
         return False
 
 
+def start_route(route: Route):
+    route_data = db.session.get(Route, route.id)
+
+    if not route_data:
+        flash('	Rota não encontrada.', 'danger')
+        return False
+
+    if route_data.status != StatusRoute.PLANNED:
+        flash('Apenas rotas planejadas podem ser iniciadas.', 'warning')
+        return False
+
+    if not route_data.vehicle or not route_data.driver:
+        flash('	Associe um motorista e um veículo antes de iniciar a rota.', 'warning')
+        return False
+
+    route_delivery_data = route_data.route_deliveries
+
+    if not route_delivery_data:
+        flash('	Adicione pelo menos uma entrega à rota antes de iniciá-la.', 'warning')
+        return False
+
+
+    try:
+
+        for un_route_delivery_data in route_delivery_data:
+            if un_route_delivery_data.delivery.status != StatusDelivery.PENDING:
+                flash('Todas as entregas devem estar pendentes.', 'warning')
+                return False
+
+        for un_route_delivery_data in route_delivery_data:
+            un_route_delivery_data.delivery.status = StatusDelivery.IN_PROGRESS
+
+        route_data.status = StatusRoute.IN_PROGRESS
+        route_data.started_at = datetime.now()
+        route_data.vehicle.status = VehicleStatus.IN_ROUTE
+        route_data.driver.status = DriverStatus.IN_ROUTE
+
+        db.session.commit()
+        flash('Rota Iniciada com sucesso.', 'success')
+        return True
+
+    except IntegrityError:
+        db.session.rollback()
+        flash('	Não foi possível iniciar a rota. Tente novamente.', 'danger')
+        return False
+
+
+def completed_route(route: Route):
+    route_data = db.session.get(Route, route.id)
+
+    if not route_data:
+        flash('Rota não encontrada.', 'danger')
+        return False
+
+    if route_data.status != StatusRoute.IN_PROGRESS:
+        flash('	Apenas rotas em andamento podem ser concluídas.', 'warning')
+        return False
+
+    route_delivery_data = route_data.route_deliveries
+
+    if not route_delivery_data:
+        flash('A rota não possui entregas vinculadas.', 'warning')
+        return False
+
+    for un_route_delivery_data in route_delivery_data:
+        if not (un_route_delivery_data.delivery.status == StatusDelivery.COMPLETED or
+            un_route_delivery_data.delivery.status == StatusDelivery.CANCELLED or
+            un_route_delivery_data.delivery.status == StatusDelivery.FAILED
+            ):
+            flash('	Todas as entregas precisam estar finalizadas para concluir a rota.', 'warning')
+            return False
+
+    try:
+        route_data.status = StatusRoute.COMPLETED
+        route_data.finished_at = datetime.now()
+        route_data.vehicle.status = VehicleStatus.AVAILABLE
+        route_data.driver.status = DriverStatus.AVAILABLE
+
+        db.session.commit()
+        flash('Rota compleada com sucesso.', 'success')
+        return True
+    except IntegrityError:
+        db.session.rollback()
+        flash('	Não foi possível concluir a rota. Tente novamente.', 'danger')
+        return False
+
+
 def _validate_route_delivery(route_delivery: RouteDelivery):
     if not route_delivery:
         flash('Dados da associação entre rota e entrega não informados.', 'danger')
@@ -207,6 +295,16 @@ def _validate_route_delivery(route_delivery: RouteDelivery):
 
     if not route_delivery.route_id:
         flash('É obrigatório informar a rota.', 'danger')
+        return False
+
+    data_delivery = db.session.get(Delivery, route_delivery.delivery_id)
+
+    if not data_delivery:
+        flash('Não foi possível localizar a entrega.', 'danger')
+        return False
+
+    if data_delivery.status != StatusDelivery.PENDING:
+        flash('Somente entregas pendentes podem ser associadas a uma rota.', 'danger')
         return False
 
     data_route = db.session.get(Route, route_delivery.route_id)
@@ -350,3 +448,78 @@ def delete_route_delivery(route_delivery: RouteDelivery):
         flash('Não foi possível remover a entrega da rota.', 'danger')
         return False
 
+
+def complete_route_delivery(route_delivery: RouteDelivery):
+    route_delivery_data = db.session.get(RouteDelivery, route_delivery.id)
+
+    if not route_delivery_data:
+        flash('Entrega não encontrada na rota.', 'danger')
+        return False
+
+    route_data = route_delivery_data.route
+
+    if not route_data:
+        flash('	Entrega não encontrada.', 'danger')
+        return False
+
+    if route_data.status != StatusRoute.IN_PROGRESS:
+        flash('A entrega não está em andamento e não pode ser concluída.', 'warning')
+        return False
+
+    delivery_data = route_delivery_data.delivery
+
+    if not delivery_data:
+        flash('Entrega não encontrada.', 'danger')
+        return False
+
+    if delivery_data.status != StatusDelivery.IN_PROGRESS:
+        flash('Apenas entregas de rotas em andamento podem ser concluídas.', 'warning')
+        return False
+
+    try:
+        delivery_data.status = StatusDelivery.COMPLETED
+        db.session.commit()
+        flash('Entrega concluída com sucesso!', 'success')
+        return True
+    except IntegrityError:
+        db.session.rollback()
+        flash('Não foi possível concluir a entrega. Tente novamente.', 'danger')
+        return False
+
+
+def fail_route_delivery(route_delivery: RouteDelivery):
+    route_delivery_data = db.session.get(RouteDelivery, route_delivery.id)
+
+    if not route_delivery_data:
+        flash('Entrega não encontrada na rota.', 'danger')
+        return False
+
+    route_data = route_delivery_data.route
+
+    if not route_data:
+        flash('	Entrega não encontrada.', 'danger')
+        return False
+
+    if route_data.status != StatusRoute.IN_PROGRESS:
+        flash('A entrega não está em andamento e não pode ser concluída.', 'warning')
+        return False
+
+    delivery_data = route_delivery_data.delivery
+
+    if not delivery_data:
+        flash('Entrega não encontrada.', 'danger')
+        return False
+
+    if delivery_data.status != StatusDelivery.IN_PROGRESS:
+        flash('Apenas entregas de rotas em andamento podem ser marcadas como falha.', 'warning')
+        return False
+
+    try:
+        delivery_data.status = StatusDelivery.FAILED
+        db.session.commit()
+        flash('Entrega marcada como falha com sucesso.', 'success')
+        return True
+    except IntegrityError:
+        db.session.rollback()
+        flash('	Não foi possível registrar a falha da entrega. Tente novamente.', 'danger')
+        return False

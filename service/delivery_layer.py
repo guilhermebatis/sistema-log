@@ -255,9 +255,9 @@ def update_delivery_service(delivery: Delivery):
             flash('Não foi possivel localizar a entrega', 'danger')
             return False
 
-        delivery.status = StatusDelivery(delivery.status)
+        data.status = StatusDelivery(delivery.status)
 
-        if not _validade_delivery_service(delivery):
+        if not _validade_delivery_service(data):
             return False
 
         db.session.commit()

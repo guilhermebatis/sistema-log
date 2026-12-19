@@ -809,3 +809,154 @@ tr:hover {
     background: #fef3c7;
     color: #92400e;
 }
+
+
+/* ===== ROTAS ===== */
+
+.route-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 20px 0 30px;
+}
+
+.route-deliveries-header {
+    margin-top: 35px;
+    margin-bottom: 20px;
+    align-items: center;
+}
+
+.route-deliveries-header h2 {
+    margin: 0;
+    font-size: 23px;
+}
+
+.route-deliveries {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.route-delivery-card {
+    background: #fff;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 0.2s ease;
+}
+
+.route-delivery-card:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.route-delivery-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 16px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #E5E7EB;
+}
+
+.route-delivery-header h3 {
+    margin: 0;
+    font-size: 17px;
+    color: #1F2937;
+}
+
+.route-delivery-info {
+    display: grid;
+    grid-template-columns: 0.6fr 1.5fr 1.5fr;
+    gap: 20px;
+}
+
+.route-delivery-info > div {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.route-delivery-info strong {
+    color: #1F2937;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.route-delivery-card .actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #E5E7EB;
+}
+
+.route-delivery-card .actions form {
+    margin: 0;
+}
+
+.route-delivery-card .actions button {
+    cursor: pointer;
+}
+
+.route-delivery-card .status {
+    display: inline-block;
+    width: fit-content;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #F3F4F6;
+    color: #4B5563;
+}
+
+.route-delivery-card .status-pending {
+    background: #FEF3C7;
+    color: #92400E;
+}
+
+.route-delivery-card .status-in-progress {
+    background: #DBEAFE;
+    color: #1E40AF;
+}
+
+.route-delivery-card .status-completed {
+    background: #D1FAE5;
+    color: #065F46;
+}
+
+.route-delivery-card .status-cancelled,
+.route-delivery-card .status-failed {
+    background: #FEE2E2;
+    color: #991B1B;
+}
+
+/* Responsividade */
+
+@media (max-width: 768px) {
+    .route-delivery-info {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .route-delivery-card {
+        padding: 18px;
+    }
+
+    .route-delivery-header {
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .route-delivery-card .actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .route-deliveries-header {
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+}

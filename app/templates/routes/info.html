@@ -4,12 +4,29 @@
 
 <div class="container">
 
+    <!-- Cabeçalho -->
     <div class="top-bar">
+        <div>
+            <h1>Rota #{{ data.id }}</h1>
+
+            <span class="status status-{{ data.status.value|lower|replace('_', '-') }}">
+                {% if data.status.value == 'PLANNED' %}
+                    Planejada
+                {% elif data.status.value == 'IN_PROGRESS' %}
+                    Em andamento
+                {% elif data.status.value == 'COMPLETED' %}
+                    Concluída
+                {% elif data.status.value == 'CANCELLED' %}
+                    Cancelada
+                {% endif %}
+            </span>
+        </div>
+
         <div class="form-actions">
             {% if data.status.value == 'PLANNED' %}
-            <a href="{{ url_for('routes.update_route', route_id=data.id) }}" class="btn">
-                Editar Rota
-            </a>
+                <a href="{{ url_for('routes.update_route', route_id=data.id) }}" class="btn">
+                    Editar rota
+                </a>
             {% endif %}
 
             <a href="{{ url_for('routes.index') }}" class="btn cancel">
@@ -18,128 +35,204 @@
         </div>
     </div>
 
-    <div class="table-container">
+    <!-- Informações da rota -->
+    <div class="info-card">
+        <h2>Informações da rota</h2>
 
-        <h2>Informações da Rota</h2>
+        <div class="info-grid">
 
-        <table>
-            <tbody>
-                <tr>
-                    <th>ID</th>
-                    <td>{{ data.id }}</td>
-                </tr>
+            <div class="info-item">
+                <span class="info-label">Motorista</span>
+                <strong>{{ data.driver.name if data.driver else '-' }}</strong>
+            </div>
 
-                <tr>
-                    <th>Motorista</th>
-                    <td>{{ data.driver.name if data.driver else '-' }}</td>
-                </tr>
+            <div class="info-item">
+                <span class="info-label">Veículo</span>
+                <strong>
+                    {% if data.vehicle %}
+                        {{ data.vehicle.model }} - {{ data.vehicle.license_plate }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </strong>
+            </div>
 
-                <tr>
-                    <th>Veículo</th>
-                    <td>
-                        {{ data.vehicle.model if data.vehicle else '-' }}
-                        {% if data.vehicle %}
-                            - {{ data.vehicle.license_plate }}
-                        {% endif %}
-                    </td>
-                </tr>
+            <div class="info-item">
+                <span class="info-label">Data de saída</span>
+                <strong>{{ data.departure_date.strftime('%d/%m/%Y %H:%M') }}</strong>
+            </div>
 
-                <tr>
-                    <th>Data de saída</th>
-                    <td>{{ data.departure_date.strftime('%d/%m/%Y %H:%M') }}</td>
-                </tr>
+            <div class="info-item">
+                <span class="info-label">Início da rota</span>
+                <strong>
+                    {{ data.started_at.strftime('%d/%m/%Y %H:%M') if data.started_at else '-' }}
+                </strong>
+            </div>
 
-                <tr>
-                    <th>Status</th>
-                    <td>{{ data.status.value }}</td>
-                </tr>
+            <div class="info-item">
+                <span class="info-label">Conclusão da rota</span>
+                <strong>
+                    {{ data.finished_at.strftime('%d/%m/%Y %H:%M') if data.finished_at else '-' }}
+                </strong>
+            </div>
 
-                <tr>
-                    <th>Início</th>
-                    <td>
-                        {{ data.started_at.strftime('%d/%m/%Y %H:%M') if data.started_at else '-' }}
-                    </td>
-                </tr>
-
-                <tr>
-                    <th>Conclusão</th>
-                    <td>
-                        {{ data.finished_at.strftime('%d/%m/%Y %H:%M') if data.finished_at else '-' }}
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-
+        </div>
     </div>
 
-    <div class="top-bar">
-        <h2>Entregas da Rota</h2>
+    <!-- Ações da rota -->
+    {% if data.status.value == 'PLANNED' %}
+        <div class="route-actions">
+            <form method="POST"
+                  action="{{ url_for('routes.start_route', route_id=data.id) }}"
+                  onsubmit="return confirm('Deseja iniciar esta rota?');">
 
-        {% if data.status.value == 'PLANNED' %}
-        <a href="{{ url_for('routes.create_route_delivery', route_id=data.id) }}"
-            class="btn">
-            Adicionar entrega à rota
-        </a>
-        {% endif %}
-    </div>
-
-    <div class="table-container">
-
-        {% if data.route_deliveries %}
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Sequência</th>
-                    <th>ID da Entrega</th>
-                    <th>Ações</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for item in data.route_deliveries|sort(attribute='sequence') %}
-                <tr>
-                    <td>{{ item.sequence }}</td>
-                    <td>{{ item.delivery_id }}</td>
-
-                    <td class="actions">
-
-                        {% if data.status.value == 'PLANNED' %}
-
-                        <a
-                            href="{{ url_for('routes.update_route_delivery', route_delivery_id=item.id) }}"
-                            class="action-btn edit-btn"
-                        >
-                            Editar
-                        </a>
-
-                        <form
-                            action="{{ url_for('routes.delete_route_delivery', route_delivery_id=item.id) }}"
-                            method="POST"
-                            style="display: inline;"
-                        >
-                            <button type="submit" class="action-btn delete-btn">
-                                Remover
-                            </button>
-                        </form>
-
-                        {% endif %}
-
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        {% else %}
-
-        <div class="empty">
-            <p>Nenhuma entrega associada a esta rota.</p>
+                <button type="submit" class="btn-success">
+                    Iniciar rota
+                </button>
+            </form>
         </div>
 
+    {% elif data.status.value == 'IN_PROGRESS' %}
+
+        {% set ns = namespace(can_finish=route_deliveries|length > 0) %}
+
+        {% for item in route_deliveries %}
+            {% if item.delivery.status.value not in ['COMPLETED', 'CANCELLED', 'FAILED'] %}
+                {% set ns.can_finish = false %}
+            {% endif %}
+        {% endfor %}
+
+        {% if ns.can_finish %}
+            <div class="route-actions">
+                <form method="POST"
+                      action="{{ url_for('routes.completed_route', route_id=data.id) }}"
+                      onsubmit="return confirm('Deseja concluir esta rota?');">
+
+                    <button type="submit" class="btn-success">
+                        Concluir rota
+                    </button>
+                </form>
+            </div>
         {% endif %}
 
+    {% endif %}
+
+    <!-- Entregas -->
+    <div class="top-bar route-deliveries-header">
+        <h2>Entregas da rota</h2>
+
+        {% if data.status.value == 'PLANNED' %}
+            <a href="{{ url_for('routes.create_route_delivery', route_id=data.id) }}"
+               class="btn">
+                Adicionar entrega
+            </a>
+        {% endif %}
     </div>
+
+    {% if route_deliveries %}
+
+        <div class="route-deliveries">
+
+            {% for item in route_deliveries|sort(attribute='sequence') %}
+
+                <div class="route-delivery-card">
+
+                    <div class="route-delivery-header">
+                        <h3>Parada {{ item.sequence }}</h3>
+
+                        <span class="status status-{{ item.delivery.status.value|lower|replace('_', '-') }}">
+                            {% if item.delivery.status.value == 'PENDING' %}
+                                Pendente
+                            {% elif item.delivery.status.value == 'IN_PROGRESS' %}
+                                Em andamento
+                            {% elif item.delivery.status.value == 'COMPLETED' %}
+                                Concluída
+                            {% elif item.delivery.status.value == 'CANCELLED' %}
+                                Cancelada
+                            {% elif item.delivery.status.value == 'FAILED' %}
+                                Falha
+                            {% endif %}
+                        </span>
+                    </div>
+
+                    <div class="route-delivery-info">
+
+                        <div>
+                            <span class="info-label">Entrega</span>
+                            <strong>#{{ item.delivery.id }}</strong>
+                        </div>
+
+                        <div>
+                            <span class="info-label">Origem</span>
+                            <strong>{{ item.delivery.order_service.origin }}</strong>
+                        </div>
+
+                        <div>
+                            <span class="info-label">Destino</span>
+                            <strong>{{ item.delivery.order_service.destination }}</strong>
+                        </div>
+
+                    </div>
+
+                    <!-- Ações da entrega -->
+                    {% if data.status.value == 'PLANNED' %}
+
+                        <div class="actions">
+                            <a href="{{ url_for('routes.update_route_delivery', route_delivery_id=item.id) }}"
+                               class="action-btn edit-btn">
+                                Editar
+                            </a>
+
+                            <form method="POST"
+                                  action="{{ url_for('routes.delete_route_delivery', route_delivery_id=item.id) }}"
+                                  onsubmit="return confirm('Remover esta entrega da rota?');">
+
+                                <button type="submit" class="action-btn delete-btn">
+                                    Remover
+                                </button>
+                            </form>
+                        </div>
+
+                    {% elif data.status.value == 'IN_PROGRESS'
+                          and item.delivery.status.value == 'IN_PROGRESS' %}
+
+                        <div class="actions">
+
+                            <form method="POST"
+                                  action="{{ url_for('routes.complete_route_delivery', route_delivery_id=item.id) }}"
+                                  onsubmit="return confirm('Confirmar a conclusão desta entrega?');">
+
+                                <button type="submit" class="btn-success">
+                                    Concluir entrega
+                                </button>
+                            </form>
+
+                            <form method="POST"
+                                  action="{{ url_for('routes.fail_route_delivery', route_delivery_id=item.id) }}"
+                                  onsubmit="return confirm('Marcar esta entrega como falha?');">
+
+                                <button type="submit" class="action-btn delete-btn">
+                                    Marcar falha
+                                </button>
+                            </form>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="empty">
+            Nenhuma entrega adicionada a esta rota.
+        </div>
+
+    {% endif %}
 
 </div>
 

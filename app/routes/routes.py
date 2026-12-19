@@ -33,7 +33,11 @@ def info(route_id):
         flash('Rota não encontrada.', 'danger')
         return redirect(url_for('routes.index'))
 
-    return render_template("routes/info.html", data=data)
+    return render_template(
+        "routes/info.html",
+        data=data,
+        route_deliveries=data.route_deliveries
+    )
 
 
 @routes_bp.route('/create', methods=['GET', 'POST'])
@@ -75,9 +79,12 @@ def create_route():
         flash('Data de saída ou identificação dos recursos inválida.', 'danger')
         return redirect(url_for('routes.create_route'))
 
+    driver = db.session.get(Driver, route_driver_id)
+    vehicle = db.session.get(Vehicle, route_vehicle_id)
+
     route = Route(
-        driver_id=route_driver_id,
-        vehicle_id=route_vehicle_id,
+        driver=driver,
+        vehicle=vehicle,
         status=StatusRoute.PLANNED,
         departure_date=route_departure_date
     )
@@ -138,10 +145,13 @@ def update_route(route_id):
             url_for('routes.update_route', route_id=route_id)
         )
 
+    driver = db.session.get(Driver, route_driver_id)
+    vehicle = db.session.get(Vehicle, route_vehicle_id)
+
     route = Route(
         id=route_id,
-        driver_id=route_driver_id,
-        vehicle_id=route_vehicle_id,
+        driver=driver,
+        vehicle=vehicle,
         departure_date=route_departure_date
     )
 
@@ -165,6 +175,32 @@ def cancell_route(route_id):
     return redirect(url_for('routes.index'))
 
 
+@routes_bp.route('/<int:route_id>/start_route', methods=['POST'])
+@login_required
+def start_route(route_id):
+    data_route = db.session.get(Route, route_id)
+
+    if not data_route:
+        flash('Rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_layer.start_route(data_route)
+    return redirect(url_for('routes.info', route_id=route_id))
+
+
+@routes_bp.route('/<int:route_id>/completed_route', methods=['POST'])
+@login_required
+def completed_route(route_id):
+    data_route = db.session.get(Route, route_id)
+
+    if not data_route:
+        flash('Rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_layer.completed_route(data_route)
+    return redirect(url_for('routes.info', route_id=route_id))
+
+
 @routes_bp.route('/<int:route_id>/create_route_delivery', methods=['GET', 'POST'])
 @login_required
 def create_route_delivery(route_id):
@@ -175,11 +211,8 @@ def create_route_delivery(route_id):
             flash('Não foi possivel localizar a route', 'danger')
             return redirect(url_for('routes.index'))
 
-        data_delivery = db.session.query(Delivery).filter(
-            (Delivery.status == StatusDelivery.PENDING) |
-            (Delivery.status == StatusDelivery.CANCELLED) |
-            (Delivery.status == StatusDelivery.FAILED)
-        ).all()
+        data_delivery = (db.session.query(Delivery)
+                         .filter(Delivery.status == StatusDelivery.PENDING).all())
 
         return render_template(
             "routes/create_route_delivery.html",
@@ -309,3 +342,41 @@ def delete_route_delivery(route_delivery_id):
     route_layer.delete_route_delivery(data_route_delivery)
 
     return redirect(url_for('routes.info', route_id=route_id))
+
+
+@routes_bp.route('/route_delivery/<int:route_delivery_id>/complete_route_delivery', methods=['POST'])
+@login_required
+def complete_route_delivery(route_delivery_id):
+    data_route_delivery = db.session.get(RouteDelivery, route_delivery_id)
+
+    if not data_route_delivery:
+        flash('Entrega da rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    data_route = data_route_delivery.route
+
+    if not data_route:
+        flash('Rota associada à entrega não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_layer.complete_route_delivery(data_route_delivery)
+    return redirect(url_for('routes.info', route_id=data_route.id))
+
+
+@routes_bp.route('/route_delivery/<int:route_delivery_id>/fail_route_delivery', methods=['POST'])
+@login_required
+def fail_route_delivery(route_delivery_id):
+    data_route_delivery = db.session.get(RouteDelivery, route_delivery_id)
+
+    if not data_route_delivery:
+        flash('Entrega da rota não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    data_route = data_route_delivery.route
+
+    if not data_route:
+        flash('Rota associada à entrega não encontrada.', 'danger')
+        return redirect(url_for('routes.index'))
+
+    route_layer.fail_route_delivery(data_route_delivery)
+    return redirect(url_for('routes.info', route_id=data_route.id))

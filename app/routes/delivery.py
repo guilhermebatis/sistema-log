@@ -88,6 +88,13 @@ def update_delivery(id):
         delivery_order_service_id = request.form.get('order_service_id', '').strip()
         delivery_status = request.form.get('status', '').strip()
 
+        try:
+            delivery_order_service_id = int(delivery_order_service_id)
+            delivery_status = StatusDelivery(delivery_status)
+        except ValueError:
+            flash('')
+            return redirect(url_for('delivery.update_delivery', id=id))
+
         var_update_delivery = Delivery(
             id = id,
             order_service_id = delivery_order_service_id,
@@ -97,7 +104,7 @@ def update_delivery(id):
         if update_delivery_service(var_update_delivery):
             return redirect(url_for('delivery.index'))
         else:
-            return redirect(url_for('delivery.create_delivery'))
+            return redirect(url_for('delivery.update_delivery', id=id))
 
 
 @delivery_bp.route('/<int:id>/delete', methods=['POST'])
