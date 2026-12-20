@@ -960,3 +960,23 @@ tr:hover {
         flex-wrap: wrap;
     }
 }
+
+.capacity-bar {
+    width: 100%;
+    height: 12px;
+    background-color: #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0;
+}
+
+.capacity-progress {
+    height: 100%;
+    background-color: #16a34a;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
+
+.capacity-full {
+    background-color: #dc2626;
+}

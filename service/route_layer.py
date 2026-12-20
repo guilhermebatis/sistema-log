@@ -1,6 +1,5 @@
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Route, Vehicle, Driver, vehicle
 from app.models.delivery import StatusDelivery, Delivery
 from app.models.Route import Route, RouteDelivery, StatusRoute
 from app.models.driver import Driver, DriverStatus
@@ -222,6 +221,8 @@ def start_route(route: Route):
         flash('	Adicione pelo menos uma entrega à rota antes de iniciá-la.', 'warning')
         return False
 
+    if not _validate_route_capacity(route_data):
+        return False
 
     try:
 
@@ -289,75 +290,166 @@ def completed_route(route: Route):
 
 
 def _validate_route_delivery(route_delivery: RouteDelivery):
-    if not route_delivery:
-        flash('Dados da associação entre rota e entrega não informados.', 'danger')
+    with db.session.no_autoflush:
+        if not route_delivery:
+            flash('Dados da associação entre rota e entrega não informados.', 'danger')
+            return False
+
+        if not route_delivery.route_id:
+            flash('É obrigatório informar a rota.', 'danger')
+            return False
+
+        data_delivery = route_delivery.delivery
+
+        if not data_delivery:
+            data_delivery = db.session.get(Delivery, route_delivery.delivery_id)
+
+        if not data_delivery:
+            flash('É obrigatório informar uma entrega.', 'danger')
+            return False
+
+        if data_delivery.status != StatusDelivery.PENDING:
+            flash('Somente entregas pendentes podem ser associadas a uma rota.', 'danger')
+            return False
+
+        data_route = db.session.get(Route, route_delivery.route_id)
+
+
+        if not data_route:
+            flash('Não foi possivel localizar a rota.', 'danger')
+            return False
+
+        query = db.session.query(RouteDelivery).join(Route).filter(
+            RouteDelivery.delivery_id == data_delivery.id,
+            Route.status.in_([
+                StatusRoute.PLANNED,
+                StatusRoute.IN_PROGRESS
+            ])
+        )
+
+        if route_delivery.id:
+            query = query.filter(RouteDelivery.id != route_delivery.id)
+
+        if query.first():
+            flash('Esta entrega já está vinculada a outra rota ativa.', 'warning')
+            return False
+
+        if data_route.status != StatusRoute.PLANNED:
+            flash('Somente rotas planejadas podem ter suas entregas alteradas.', 'warning')
+            return False
+
+        if not route_delivery.sequence or route_delivery.sequence <= 0:
+            flash('A sequência da entrega deve ser maior que zero.', 'danger')
+            return False
+
+    return True
+
+
+def _calculate_route_load(route_data):
+    route_total_weight = 0
+    route_total_cubage = 0
+
+    for route_delivery_data in route_data.route_deliveries:
+        delivery = route_delivery_data.delivery
+
+        for delivery_item in delivery.delivery_itens:
+
+            route_total_weight += delivery_item.weight
+            route_total_cubage += delivery_item.cubage
+
+    return route_total_weight, route_total_cubage
+
+
+def _calculate_delivery_load(delivery):
+
+    if not delivery:
+        return None
+
+    if not delivery.delivery_itens:
+        return None
+
+    delivery_total_weight = 0
+    delivery_total_cubage = 0
+
+    for delivery_item in delivery.delivery_itens:
+        delivery_total_weight += delivery_item.weight
+        delivery_total_cubage += delivery_item.cubage
+
+    return delivery_total_weight, delivery_total_cubage
+
+
+def _validate_route_capacity(route_data):
+    vehicle = db.session.get(Vehicle, route_data.vehicle_id)
+
+    if not vehicle:
         return False
 
-    if not route_delivery.route_id:
-        flash('É obrigatório informar a rota.', 'danger')
+    total_weight, total_cubage = _calculate_route_load(route_data)
+
+    if vehicle.cargo_capacity_kg < total_weight:
+        flash('A carga ultrapassa a capacidade máxima de peso do veículo.', 'danger')
         return False
-
-    data_delivery = db.session.get(Delivery, route_delivery.delivery_id)
-
-    if not data_delivery:
-        flash('Não foi possível localizar a entrega.', 'danger')
-        return False
-
-    if data_delivery.status != StatusDelivery.PENDING:
-        flash('Somente entregas pendentes podem ser associadas a uma rota.', 'danger')
-        return False
-
-    data_route = db.session.get(Route, route_delivery.route_id)
-
-
-    if not data_route:
-        flash('Não foi possivel localizar a rota.', 'danger')
-        return False
-
-    query = db.session.query(RouteDelivery).join(Route).filter(
-        RouteDelivery.delivery_id == route_delivery.delivery_id,
-        Route.status.in_([
-            StatusRoute.PLANNED,
-            StatusRoute.IN_PROGRESS
-        ])
-    )
-
-    if route_delivery.id:
-        query = query.filter(RouteDelivery.id != route_delivery.id)
-
-    if query.first():
-        flash('Esta entrega já está vinculada a outra rota ativa.', 'warning')
-        return False
-
-    if data_route.status != StatusRoute.PLANNED:
-        flash('Somente rotas planejadas podem ter suas entregas alteradas.', 'warning')
-        return False
-
-    if not route_delivery.delivery_id:
-        flash('É obrigatório informar a entrega.', 'danger')
-        return False
-
-    if not route_delivery.sequence or route_delivery.sequence <= 0:
-        flash('A sequência da entrega deve ser maior que zero.', 'danger')
+    if vehicle.cargo_capacity_m3 < total_cubage:
+        flash('A carga ultrapassa a capacidade máxima de cubagem do veículo.', 'danger')
         return False
 
     return True
 
 
-def create_route_delivery(route_delivery: RouteDelivery):
-    if not _validate_route_delivery(route_delivery):
+def _validate_capacity_vehile_in_route(route_delivery: RouteDelivery):
+    route_data = db.session.get(Route, route_delivery.route_id)
+
+    vehicle_data = db.session.get(Vehicle, route_data.vehicle_id)
+
+    route_total_weight, route_total_cubage = _calculate_route_load(route_data)
+
+    delivery_load = _calculate_delivery_load(route_delivery.delivery)
+
+    if delivery_load is None:
+        flash('A entrega não possui itens.', 'danger')
         return False
+
+    delivery_total_weight, delivery_total_cubage = delivery_load
+
+    delivery_ids = {
+        item.delivery_id for item in route_data.route_deliveries
+    }
+
+    total_weight = route_total_weight
+    total_cubage = route_total_cubage
+
+    if route_delivery.delivery_id not in delivery_ids:
+        total_weight += delivery_total_weight
+        total_cubage += delivery_total_cubage
+
+    if vehicle_data.cargo_capacity_kg < total_weight:
+        flash('A carga ultrapassa a capacidade máxima de peso do veículo.', 'danger')
+        return False
+
+    if vehicle_data.cargo_capacity_m3 < total_cubage:
+        flash('A carga ultrapassa a capacidade máxima de cubagem do veículo.', 'danger')
+        return False
+
+    return True
+
+
+def create_route_delivery(route_delivery):
+    with db.session.no_autoflush:
+        if not _validate_route_delivery(route_delivery):
+            return False
+
+        if not _validate_capacity_vehile_in_route(route_delivery):
+            return False
 
     try:
         db.session.add(route_delivery)
         db.session.commit()
         flash('Entrega adicionada à rota com sucesso.', 'success')
         return True
+
     except IntegrityError:
         db.session.rollback()
-        flash(
-            'Não foi possível adicionar a entrega. Verifique se ela já está vinculada à rota ou se a sequência está ocupada.',
-            'danger')
+        flash('Erro ao adicionar entrega à rota.', 'danger')
         return False
 
 

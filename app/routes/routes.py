@@ -1,4 +1,3 @@
-
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 
 from app.extensions import db
@@ -27,16 +26,32 @@ def index():
 @routes_bp.route('/<int:route_id>/info')
 @login_required
 def info(route_id):
-    data = db.session.get(Route, route_id)
+    route_data = db.session.get(Route, route_id)
 
-    if not data:
+    if not route_data:
         flash('Rota não encontrada.', 'danger')
         return redirect(url_for('routes.index'))
 
+    vehicle_data = route_data.vehicle
+
+    route_total_weight, route_total_cubage = route_layer._calculate_route_load(route_data)
+
+    if vehicle_data:
+        available_weight = vehicle_data.cargo_capacity_kg - route_total_weight
+        available_cubage = vehicle_data.cargo_capacity_m3 - route_total_cubage
+    else:
+        available_weight = None
+        available_cubage = None
+
     return render_template(
         "routes/info.html",
-        data=data,
-        route_deliveries=data.route_deliveries
+        data=route_data,
+        route_deliveries=route_data.route_deliveries,
+        vehicle_data=vehicle_data,
+        route_total_weight=route_total_weight,
+        route_total_cubage=route_total_cubage,
+        available_weight=available_weight,
+        available_cubage=available_cubage
     )
 
 
@@ -211,8 +226,21 @@ def create_route_delivery(route_id):
             flash('Não foi possivel localizar a route', 'danger')
             return redirect(url_for('routes.index'))
 
-        data_delivery = (db.session.query(Delivery)
-                         .filter(Delivery.status == StatusDelivery.PENDING).all())
+        data_delivery = (
+            db.session.query(Delivery)
+            .filter(
+                Delivery.status == StatusDelivery.PENDING,
+                ~Delivery.route_deliveries.any(
+                    RouteDelivery.route.has(
+                        Route.status.in_([
+                            StatusRoute.PLANNED,
+                            StatusRoute.IN_PROGRESS
+                        ])
+                    )
+                )
+            )
+            .all()
+        )
 
         return render_template(
             "routes/create_route_delivery.html",
@@ -238,9 +266,11 @@ def create_route_delivery(route_id):
             flash('Identificação dos recursos ou sequência inválida.', 'danger')
             return redirect(url_for('routes.create_route_delivery', route_id=route_id))
 
+        delivery_data = db.session.get(Delivery, route_delivery_delivery_id)
+
         route_delivery = RouteDelivery(
             route_id=route_id,
-            delivery_id=route_delivery_delivery_id,
+            delivery=delivery_data,
             sequence=route_delivery_sequence
         )
 
@@ -277,53 +307,50 @@ def update_route_delivery(route_delivery_id):
             data_delivery=data_delivery
         )
 
-    data_route_delivery = db.session.get(
-        RouteDelivery, route_delivery_id
-    )
+    elif request.method == "POST":
 
-    if not data_route_delivery:
-        flash('Entrega da rota não encontrada.', 'danger')
-        return redirect(url_for('routes.index'))
+        data_route_delivery = db.session.get(
+            RouteDelivery, route_delivery_id
+        )
 
-    route_delivery_delivery_id = request.form.get(
-        'route_delivery_delivery_id', ''
-    ).strip()
+        if not data_route_delivery:
+            flash('Entrega da rota não encontrada.', 'danger')
+            return redirect(url_for('routes.index'))
 
-    route_delivery_sequence = request.form.get(
-        'route_delivery_sequence', ''
-    ).strip()
+        route_delivery_sequence = request.form.get(
+            'route_delivery_sequence', ''
+        ).strip()
 
-    try:
-        route_delivery_delivery_id = int(route_delivery_delivery_id)
-        route_delivery_sequence = int(route_delivery_sequence)
+        try:
+            route_delivery_sequence = int(route_delivery_sequence)
 
-    except (ValueError, TypeError):
-        flash('Identificação da entrega ou sequência inválida.', 'danger')
+        except (ValueError, TypeError):
+            flash('Identificação da entrega ou sequência inválida.', 'danger')
+            return redirect(
+                url_for(
+                    'routes.update_route_delivery',
+                    route_delivery_id=route_delivery_id
+                )
+            )
+
+        route_delivery = RouteDelivery(
+            id=route_delivery_id,
+            route_id=data_route_delivery.route_id,
+            delivery_id=data_route_delivery.delivery_id,
+            sequence=route_delivery_sequence
+        )
+
+        if route_layer.update_route_delivery(route_delivery):
+            return redirect(
+                url_for('routes.info', route_id=data_route_delivery.route_id)
+            )
+
         return redirect(
             url_for(
                 'routes.update_route_delivery',
                 route_delivery_id=route_delivery_id
             )
         )
-
-    route_delivery = RouteDelivery(
-        id=route_delivery_id,
-        route_id=data_route_delivery.route_id,
-        delivery_id=route_delivery_delivery_id,
-        sequence=route_delivery_sequence
-    )
-
-    if route_layer.update_route_delivery(route_delivery):
-        return redirect(
-            url_for('routes.info', route_id=data_route_delivery.route_id)
-        )
-
-    return redirect(
-        url_for(
-            'routes.update_route_delivery',
-            route_delivery_id=route_delivery_id
-        )
-    )
 
 
 @routes_bp.route('/route_delivery/<int:route_delivery_id>/delete', methods=['POST'])

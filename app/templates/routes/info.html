@@ -79,6 +79,70 @@
         </div>
     </div>
 
+    <!-- Capacidade do veículo -->
+    <div class="info-card">
+        <h2>Capacidade do veículo</h2>
+
+        {% if vehicle_data %}
+
+            {% set weight_percentage = (route_total_weight / vehicle_data.cargo_capacity_kg * 100) %}
+            {% set cubage_percentage = (route_total_cubage / vehicle_data.cargo_capacity_m3 * 100) %}
+
+            <div class="info-grid">
+
+                <!-- Peso -->
+                <div class="info-item">
+                    <span class="info-label">Capacidade de peso</span>
+
+                    <strong>
+                        {{ route_total_weight|round(2) }} kg /
+                        {{ vehicle_data.cargo_capacity_kg }} kg
+                    </strong>
+
+                    <div class="capacity-bar">
+                        <div class="capacity-progress
+                            {% if weight_percentage >= 100 %}capacity-full{% endif %}"
+                             style="width: {{ [weight_percentage, 100]|min }}%;">
+                        </div>
+                    </div>
+
+                    <span class="info-label">
+                        Disponível: {{ available_weight|round(2) }} kg
+                    </span>
+                </div>
+
+                <!-- Cubagem -->
+                <div class="info-item">
+                    <span class="info-label">Capacidade de cubagem</span>
+
+                    <strong>
+                        {{ route_total_cubage|round(2) }} m³ /
+                        {{ vehicle_data.cargo_capacity_m3 }} m³
+                    </strong>
+
+                    <div class="capacity-bar">
+                        <div class="capacity-progress
+                            {% if cubage_percentage >= 100 %}capacity-full{% endif %}"
+                             style="width: {{ [cubage_percentage, 100]|min }}%;">
+                        </div>
+                    </div>
+
+                    <span class="info-label">
+                        Disponível: {{ available_cubage|round(2) }} m³
+                    </span>
+                </div>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty">
+                Nenhum veículo associado a esta rota.
+            </div>
+
+        {% endif %}
+    </div>
+
     <!-- Ações da rota -->
     {% if data.status.value == 'PLANNED' %}
         <div class="route-actions">

@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 
@@ -9,6 +8,8 @@ from app.models import Client, OrderService, Delivery
 from app.models.Route import Route, RouteDelivery, StatusRoute
 from app.models.driver import Driver, DriverStatus, DrivingLicenceCategory
 from app.models.vehicle import Vehicle, VehicleStatus, FuelType
+
+import service.route_layer as route_layer
 
 from service.route_layer import (
     create_route,
@@ -304,9 +305,18 @@ def test_cancel_route_not_planned(app, request_context):
 # ROUTE DELIVERY
 # --------------------------------------------------
 
-def test_create_route_delivery_success(app, request_context):
-    route = make_route()
+def test_create_route_delivery_success(app, request_context, monkeypatch):
+    vehicle = make_vehicle()
+    route = make_route(vehicle=vehicle)
     delivery = make_delivery()
+
+    # Isola o teste da criação dos DeliveryItems:
+    # aqui testamos especificamente a validação da capacidade da rota.
+    monkeypatch.setattr(
+        route_layer,
+        "_calculate_delivery_load",
+        lambda delivery: (Decimal("500.00"), Decimal("5.00")),
+    )
 
     route_delivery = RouteDelivery(
         route_id=route.id,
@@ -318,6 +328,68 @@ def test_create_route_delivery_success(app, request_context):
 
     assert result is True
     assert route_delivery.id is not None
+
+
+def test_create_route_delivery_exceeds_weight_capacity(
+        app,
+        request_context,
+        monkeypatch,
+):
+    vehicle = make_vehicle()
+    vehicle.cargo_capacity_kg = 400
+    db.session.commit()
+
+    route = make_route(vehicle=vehicle)
+    delivery = make_delivery()
+
+    monkeypatch.setattr(
+        route_layer,
+        "_calculate_delivery_load",
+        lambda delivery: (Decimal("500.00"), Decimal("5.00")),
+    )
+
+    route_delivery = RouteDelivery(
+        route_id=route.id,
+        delivery_id=delivery.id,
+        sequence=1,
+    )
+
+    result = create_route_delivery(route_delivery)
+
+    assert result is False
+    assert route_delivery.id is None
+    assert db.session.query(RouteDelivery).count() == 0
+
+
+def test_create_route_delivery_exceeds_cubage_capacity(
+        app,
+        request_context,
+        monkeypatch,
+):
+    vehicle = make_vehicle()
+    vehicle.cargo_capacity_m3 = Decimal("4.00")
+    db.session.commit()
+
+    route = make_route(vehicle=vehicle)
+    delivery = make_delivery()
+
+    monkeypatch.setattr(
+        route_layer,
+        "_calculate_delivery_load",
+        lambda delivery: (Decimal("500.00"), Decimal("5.00")),
+    )
+
+    route_delivery = RouteDelivery(
+        route_id=route.id,
+        delivery_id=delivery.id,
+        sequence=1,
+    )
+
+    result = create_route_delivery(route_delivery)
+
+    assert result is False
+    assert route_delivery.id is None
+    assert db.session.query(RouteDelivery).count() == 0
 
 
 def test_create_route_delivery_without_route(app, request_context):
@@ -362,9 +434,9 @@ def test_create_route_delivery_without_delivery(app, request_context):
 
 @pytest.mark.parametrize("sequence", [0, -1, None])
 def test_create_route_delivery_with_invalid_sequence(
-    app,
-    request_context,
-    sequence,
+        app,
+        request_context,
+        sequence,
 ):
     route = make_route()
     delivery = make_delivery()
@@ -497,8 +569,8 @@ def test_update_route_delivery_not_found(app, request_context):
 
 
 def test_update_route_delivery_cannot_transfer_between_routes(
-    app,
-    request_context,
+        app,
+        request_context,
 ):
     route1 = make_route()
     route2 = make_route()
