@@ -1,0 +1,14 @@
+from app.extensions import db
+
+
+class Role(db.Model):
+
+    __tablename__ = "role"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(64), unique=True, nullable=False)
+    description = db.Column(db.String(255), nullable=True)
+
+    #ORM
+    users = db.relationship("User", secondary="user_role", back_populates="roles")
+    permissions = db.relationship("Permission", secondary="role_permission" ,back_populates="roles")

@@ -9,3 +9,7 @@ from .financial_installment import FinancialInstallment
 from .financial_payment import FinancialPayment
 from .operational_cost import OperationalCost
 from .Route import Route, RouteDelivery
+from .role import Role
+from .permission import Permission
+from .role_permission import RolePermission
+from .user_role import UserRole

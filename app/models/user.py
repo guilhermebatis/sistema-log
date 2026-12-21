@@ -20,3 +20,4 @@ class User(UserMixin, db.Model):
     #ROM
     financial_entries = db.relationship("FinancialEntry", back_populates="user")
     operational_costs = db.relationship("OperationalCost", back_populates="created_by_user")
+    roles = db.relationship("Role",secondary="user_role",back_populates="users")
