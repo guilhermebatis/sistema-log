@@ -1,6 +1,18 @@
 from app.extensions import db
 
 
+PERMISSION_CATALOG = {
+    "client": ["access"],
+    "vehicle": ["access"],
+    "driver": ["access"],
+    "order": ["access"],
+    "delivery": ["access"],
+    "route": ["access"],
+    "financial": ["access"],
+    "operational_cost": ["access"],
+}
+
+
 class Permission(db.Model):
 
     __tablename__ = 'permission'
