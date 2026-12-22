@@ -1,6 +1,13 @@
 from app.extensions import db
 
 
+ROLE_CATALOG = {
+    "ADMIN": "Acesso completo ao sistema e gerenciamento de usuários.",
+    "OPERATOR": "Acesso aos módulos operacionais.",
+    "FINANCIAL": "Acesso aos módulos financeiros e custos operacionais."
+}
+
+
 class Role(db.Model):
 
     __tablename__ = "role"
