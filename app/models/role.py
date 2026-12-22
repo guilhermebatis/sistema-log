@@ -8,6 +8,24 @@ ROLE_CATALOG = {
 }
 
 
+ROLE_PERMISSION_CATALOG = {
+    "OPERATOR": [
+        "client.access",
+        "vehicle.access",
+        "driver.access",
+        "order.access",
+        "delivery.access",
+        "route.access",
+    ],
+    "FINANCIAL": [
+        "financial.access",
+        "operational_cost.access",
+    ],
+}
+
+
+
+
 class Role(db.Model):
 
     __tablename__ = "role"
