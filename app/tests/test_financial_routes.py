@@ -1,4 +1,3 @@
-
 from datetime import date
 from decimal import Decimal
 
@@ -12,7 +11,7 @@ from app.models.financial_installment import (
     StatusFinancialInstallment,
 )
 from app.models.financial_payment import FinancialPayment
-
+from app.models.role import Role
 
 def login_as(client, app, user_id):
     app.config["SECRET_KEY"] = "test-secret"
@@ -22,23 +21,26 @@ def login_as(client, app, user_id):
         session["_fresh"] = True
 
 
+
 @pytest.fixture
 def financial_records(app):
     with app.app_context():
+        financial_role = Role.query.filter_by(name="FINANCIAL").first()
+
         authorized_user = User(
             username="authorized",
             name="Authorized User",
             email="authorized@test.com",
             password_hash="test_hash",
-            can_access_financial=True,
         )
+
+        authorized_user.roles.append(financial_role)
 
         unauthorized_user = User(
             username="unauthorized",
             name="Unauthorized User",
             email="unauthorized@test.com",
             password_hash="test_hash",
-            can_access_financial=False,
         )
 
         db.session.add_all([authorized_user, unauthorized_user])

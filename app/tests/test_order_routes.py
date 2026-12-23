@@ -1,303 +1,237 @@
-from app.models import OrderItem
+from app.extensions import db
 from app.models.client import Client
 from app.models.order_service import OrderService, OrderStatus
-from app import db
+from app.models import OrderItem
 
 
-def test_order_service_routes(order_service):
-    response = order_service.get('orders/')
+# HELPERS
+
+def create_client():
+    client = Client(
+        name="client_test",
+        CPF_CNPJ="123456789",
+        email="test@gmail.com",
+        phone="789456123",
+    )
+
+    db.session.add(client)
+    db.session.flush()
+
+    return client
+
+
+def make_order_service_data(client_id, **overrides):
+    data = {
+        "client_id": client_id,
+        "weight_total": 100,
+        "cubage_total": 100,
+        "origin": "SP",
+        "destination": "RJ",
+        "distance": 500,
+        "price": 1000,
+        "status": OrderStatus.PENDING.value,
+    }
+
+    data.update(overrides)
+    return data
+
+
+def create_order_service():
+    client = create_client()
+
+    order = OrderService(
+        client_id=client.id,
+        weight_total=100,
+        cubage_total=100,
+        origin="SP",
+        destination="RJ",
+        distance=500,
+        price=1000,
+        status=OrderStatus.PENDING,
+    )
+
+    db.session.add(order)
+    db.session.flush()
+
+    return order
+
+
+def create_order_item(order_service_id):
+    item = OrderItem(
+        order_service_id=order_service_id,
+        quantity=5,
+        weight=5,
+        cubage=5,
+    )
+
+    db.session.add(item)
+    db.session.commit()
+
+    return item
+
+
+# ORDER SERVICE - INDEX
+
+def test_order_service_index_success(order_service):
+    response = order_service.get("/orders/")
+
     assert response.status_code == 200
 
 
-def test_order_service_create_routes(order_service):
+# ORDER SERVICE - CREATE
+
+def test_order_service_create_post_success(order_service):
     with order_service.application.app_context():
-
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service_data = {
-            'client_id': client.id,
-            'weight_total': 100,
-            'cubage_total': 100,
-            'origin': 'SP',
-            'destination': 'RJ',
-            'distance': 500,
-            'price': 1000,
-            'status': OrderStatus.PENDING.value,
-        }
+        client = create_client()
 
         response = order_service.post(
-            '/orders/create',
-            data=order_service_data
+            "/orders/create",
+            data=make_order_service_data(client.id),
         )
 
-        order_service_exist = db.session.query(OrderService).all()
+        created_order = OrderService.query.all()
 
         assert response.status_code == 302
-        assert len(order_service_exist) == 1
+        assert len(created_order) == 1
+        assert created_order[0].client_id == client.id
+        assert created_order[0].origin == "SP"
+        assert created_order[0].destination == "RJ"
+        assert created_order[0].status == OrderStatus.PENDING
 
 
-def test_order_service_update_routes(order_service):
+# ORDER SERVICE - UPDATE
+
+def test_order_service_update_post_success(order_service):
     with order_service.application.app_context():
+        created_order = create_order_service()
+        order_id = created_order.id
+        client_id = created_order.client_id
 
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
+        updated_data = make_order_service_data(
+            client_id,
+            weight_total=200,
+            cubage_total=200,
+            origin="MG",
+            destination="RJ",
+            distance=600,
+            price=2000,
         )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service_data = {
-            'client_id': client.id,
-            'weight_total': 100,
-            'cubage_total': 100,
-            'origin': 'SP',
-            'destination': 'RJ',
-            'distance': 500,
-            'price': 1000,
-            'status': OrderStatus.PENDING.value,
-        }
-
-        order_service.post('/orders/create', data=order_service_data)
-
-        order_service_exist = db.session.query(OrderService).first()
-        assert order_service_exist is not None
-
-        order_service_data_2 = {
-            'client_id': client.id,
-            'weight_total': 200,
-            'cubage_total': 200,
-            'origin': 'MG',
-            'destination': 'RJ',
-            'distance': 600,
-            'price': 2000,
-            'status': OrderStatus.PENDING.value,
-        }
 
         response = order_service.post(
-            f'/orders/{order_service_exist.id}/update',
-            data=order_service_data_2
+            f"/orders/{order_id}/update",
+            data=updated_data,
         )
 
-        db.session.refresh(order_service_exist)
+        updated_order = db.session.get(OrderService, order_id)
 
         assert response.status_code == 302
-        assert order_service_exist.origin == 'MG'
-        assert order_service_exist.destination == 'RJ'
-        assert order_service_exist.distance == 600
-        assert order_service_exist.status == OrderStatus.PENDING
+        assert updated_order is not None
+        assert updated_order.origin == "MG"
+        assert updated_order.destination == "RJ"
+        assert updated_order.distance == 600
+        assert updated_order.price == 2000
+        assert updated_order.status == OrderStatus.PENDING
 
 
-def test_order_service_delete_routes(order_service):
+def test_order_service_update_get_not_found(order_service):
+    response = order_service.get("/orders/999/update")
+
+    assert response.status_code == 302
+
+
+# ORDER SERVICE - DELETE
+
+def test_order_service_delete_post_success(order_service):
     with order_service.application.app_context():
-
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service_data = {
-            'client_id': client.id,
-            'weight_total': 100,
-            'cubage_total': 100,
-            'origin': 'SP',
-            'destination': 'RJ',
-            'distance': 500,
-            'price': 1000,
-            'status': OrderStatus.PENDING.value,
-        }
-
-        order_service.post('/orders/create', data=order_service_data)
-
-        order_service_exist = db.session.query(OrderService).first()
-        assert order_service_exist is not None
+        created_order = create_order_service()
+        order_id = created_order.id
 
         response = order_service.post(
-            f'/orders/{order_service_exist.id}/delete'
+            f"/orders/{order_id}/delete"
         )
 
-        order_service_exist = db.session.query(OrderService).all()
+        deleted_order = db.session.get(OrderService, order_id)
 
         assert response.status_code == 302
-        assert len(order_service_exist) == 0
+        assert deleted_order is None
 
 
-def test_order_itens_routes(order_itens):
-    response = order_itens.get('order_items/')
+# ORDER ITEM - INDEX
+
+def test_order_item_index_success(order_itens):
+    response = order_itens.get("/order_items/")
+
     assert response.status_code == 200
 
 
-def test_order_itens_create_routes(order_itens):
+# ORDER ITEM - CREATE
+
+def test_order_item_create_post_success(order_itens):
     with order_itens.application.app_context():
-
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total=10,
-            cubage_total=10,
-            origin='SP',
-            destination='RJ',
-            distance=500,
-            price=10,
-            status=OrderStatus.PENDING,
-        )
-
-        db.session.add(order_service)
-        db.session.flush()
-
-        order_itens_data = {
-            'order_service_id': order_service.id,
-            'quantity': 10,
-            'weight': 10,
-            'cubage': 10,
-            'price_item': 10,
-        }
+        created_order = create_order_service()
 
         response = order_itens.post(
-            'order_items/create',
-            data=order_itens_data
+            "/order_items/create",
+            data={
+                "order_service_id": created_order.id,
+                "quantity": 10,
+                "weight": 10,
+                "cubage": 10,
+            },
         )
 
-        order_itens_exist = db.session.query(OrderItem).all()
+        created_items = OrderItem.query.all()
 
         assert response.status_code == 302
-        assert len(order_itens_exist) == 1
+        assert len(created_items) == 1
+        assert created_items[0].order_service_id == created_order.id
+        assert created_items[0].quantity == 10
 
 
-def test_order_itens_update_routes(order_itens):
+# ORDER ITEM - UPDATE
+
+def test_order_item_update_post_success(order_itens):
     with order_itens.application.app_context():
-
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total=10,
-            cubage_total=10,
-            origin='SP',
-            destination='RJ',
-            distance=500,
-            price=10,
-            status=OrderStatus.PENDING,
-        )
-
-        db.session.add(order_service)
-        db.session.flush()
-
-        order_itens_data = {
-            'order_service_id': order_service.id,
-            'quantity': 5,
-            'weight': 5,
-            'cubage': 5,
-            'price_item': 5,
-        }
-
-        order_itens.post(
-            'order_items/create',
-            data=order_itens_data
-        )
-
-        order_itens_exist = db.session.query(OrderItem).first()
-        assert order_itens_exist is not None
-
-        order_itens_data_up = {
-            'order_service_id': order_service.id,
-            'quantity': 10,
-            'weight': 10,
-            'cubage': 10,
-            'price_item': 10,
-        }
+        created_order = create_order_service()
+        created_item = create_order_item(created_order.id)
+        item_id = created_item.id
 
         response = order_itens.post(
-            f'order_items/{order_itens_exist.id}/update',
-            data=order_itens_data_up
+            f"/order_items/{item_id}/update",
+            data={
+                "order_service_id": created_order.id,
+                "quantity": 10,
+                "weight": 10,
+                "cubage": 10,
+            },
         )
 
-        db.session.refresh(order_itens_exist)
+        updated_item = db.session.get(OrderItem, item_id)
 
         assert response.status_code == 302
-        assert order_itens_exist.quantity == 10
+        assert updated_item is not None
+        assert updated_item.quantity == 10
 
 
-def test_order_itens_delete_routes(order_itens):
+def test_order_item_update_get_not_found(order_itens):
+    response = order_itens.get("/order_items/999/update")
+
+    assert response.status_code == 302
+
+
+# ORDER ITEM - DELETE
+
+def test_order_item_delete_post_success(order_itens):
     with order_itens.application.app_context():
-
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total=10,
-            cubage_total=10,
-            origin='SP',
-            destination='RJ',
-            distance=500,
-            price=10,
-            status=OrderStatus.PENDING,
-        )
-
-        db.session.add(order_service)
-        db.session.flush()
-
-        order_itens_data = {
-            'order_service_id': order_service.id,
-            'quantity': 10,
-            'weight': 10,
-            'cubage': 10,
-            'price_item': 10,
-        }
-
-        order_itens.post(
-            'order_items/create',
-            data=order_itens_data
-        )
-
-        order_itens_exist = db.session.query(OrderItem).first()
-        assert order_itens_exist is not None
+        created_order = create_order_service()
+        created_item = create_order_item(created_order.id)
+        item_id = created_item.id
 
         response = order_itens.post(
-            f'/order_items/{order_itens_exist.id}/delete'
+            f"/order_items/{item_id}/delete"
         )
 
-        order_itens_exist = db.session.query(OrderItem).all()
+        deleted_item = db.session.get(OrderItem, item_id)
 
         assert response.status_code == 302
-        assert len(order_itens_exist) == 0
+        assert deleted_item is None

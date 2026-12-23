@@ -1,10 +1,10 @@
-
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 
 from app.extensions import db
+from app.models.role import Role
 from app.models import User
 from app.models.operational_cost import (
     OperationalCost,
@@ -30,10 +30,14 @@ def financial_client(app):
             password_hash="test_hash",
             is_active=True,
             role="user",
-            can_access_financial=True,
         )
 
+        financial_role = Role.query.filter_by(name="FINANCIAL").first()
+
         db.session.add(user)
+
+        user.roles.append(financial_role)
+
         db.session.commit()
 
         user_id = user.id
@@ -55,10 +59,16 @@ def create_test_user():
         password_hash="test_hash",
         is_active=True,
         role="user",
-        can_access_financial=True,
     )
 
     db.session.add(user)
+
+    financial_role = Role.query.filter_by(name="FINANCIAL").first()
+
+    db.session.add(user)
+
+    user.roles.append(financial_role)
+
     db.session.flush()
 
     return user
@@ -195,7 +205,7 @@ def test_operational_cost_index_success(
 
     assert response.status_code == 200
     assert response.data == b"index rendered"
-    assert rendered["template"] == "index.html"
+    assert rendered["template"] == "operational_cost/index.html"
     assert "data" in rendered["kwargs"]
 
 
@@ -461,7 +471,7 @@ def test_operational_cost_update_get_success(
 
     assert response.status_code == 200
     assert response.data == b"update rendered"
-    assert rendered["template"] == "update.html"
+    assert rendered["template"] == "operational_cost/update.html"
     assert rendered["kwargs"]["data"].id == cost_id
     assert rendered["kwargs"]["operational_cost_id"] == cost_id
 

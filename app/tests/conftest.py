@@ -4,6 +4,12 @@ from app.extensions import db
 from app.models.user import User
 import pytest
 
+from app.models.role import Role
+from service.permission_layer import (
+    sync_permissions,
+    sync_roles,
+    sync_role_permissions,
+)
 
 @pytest.fixture
 def app():
@@ -19,6 +25,13 @@ def app():
 
     with app.app_context():
         db.create_all()
+
+    with app.app_context():
+        db.create_all()
+
+        sync_permissions()
+        sync_roles()
+        sync_role_permissions()
 
     yield app
 
@@ -46,10 +59,14 @@ def authenticated_client(app):
             name="Test User",
             email="test@test.com",
             password_hash="test_hash",
-            can_access_financial=False,
         )
 
         db.session.add(user)
+        db.session.commit()
+
+        operator_role = Role.query.filter_by(name="OPERATOR").first()
+        user.roles.append(operator_role)
+
         db.session.commit()
 
         user_id = user.id
@@ -97,8 +114,13 @@ def financial_client(app):
             name="Financial User",
             email="financial@test.com",
             password_hash="test_hash",
-            can_access_financial=True,
         )
+
+        financial_role = Role.query.filter_by(name="FINANCIAL").first()
+
+        assert financial_role is not None, "Perfil FINANCIAL não encontrado"
+
+        user.roles.append(financial_role)
 
         db.session.add(user)
         db.session.commit()
@@ -109,10 +131,6 @@ def financial_client(app):
     login_as(test_client, app, user_id)
 
     return test_client
-
-@pytest.fixture
-def route(authenticated_client):
-    return authenticated_client
 
 @pytest.fixture
 def route(authenticated_client):

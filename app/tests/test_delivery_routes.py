@@ -1,421 +1,384 @@
-from app.models import Delivery, OrderService, Vehicle, Driver, Client
-from app import db
 import datetime
-from app.models.driver import DrivingLicenceCategory, DriverStatus
-from app.models.vehicle import FuelType, VehicleStatus
-from app.models.order_service import OrderStatus, OrderItem
-from app.models.delivery import Delivery, DeliveryItem
-from flask import get_flashed_messages
 
+import pytest
+
+from app.extensions import db
+from app.models import Client, Delivery, DeliveryItem, OrderService
+from app.models.delivery import StatusDelivery
+from app.models.order_service import OrderItem, OrderStatus
+
+
+# ---------------------------------------------------------
+# FUNÇÕES AUXILIARES
+# ---------------------------------------------------------
+
+def create_delivery_dependencies():
+    """Cria os registros necessários para testar Delivery e DeliveryItem."""
+
+    client = Client(
+        name="client_test",
+        CPF_CNPJ="123456789",
+        email="test@gmail.com",
+        phone="789456123",
+    )
+
+    db.session.add(client)
+    db.session.flush()
+
+    order_service = OrderService(
+        client_id=client.id,
+        weight_total=100,
+        cubage_total=100,
+        origin="SP",
+        destination="RJ",
+        distance=500,
+        price=1000,
+        status=OrderStatus.PENDING,
+    )
+
+    db.session.add(order_service)
+    db.session.flush()
+
+    order_item = OrderItem(
+        order_service_id=order_service.id,
+        quantity=10,
+        weight=10.0,
+        cubage=10.0,
+    )
+
+    db.session.add(order_item)
+    db.session.flush()
+
+    delivery = Delivery(
+        order_service_id=order_service.id,
+        status=StatusDelivery.PENDING,
+    )
+
+    db.session.add(delivery)
+    db.session.flush()
+
+    return {
+        "client": client,
+        "order_service": order_service,
+        "order_item": order_item,
+        "delivery": delivery,
+    }
+
+
+# ---------------------------------------------------------
+# ROTAS DE DELIVERY
+# ---------------------------------------------------------
 
 def test_delivery_routes(delivery):
-    response = delivery.get('delivery/')
+    response = delivery.get("/delivery/")
+
     assert response.status_code == 200
 
 
-def test_delivery_route_create_delivery(delivery):
+def test_delivery_info_success(delivery):
     with delivery.application.app_context():
-        client = Client(
-            name = 'client_test1',
-            CPF_CNPJ = '123456789',
-            email = 'test1@gmail.com',
-            phone = '789456123',
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.get(
+            f"/delivery/{dependencies['delivery'].id}/info"
         )
 
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total = 100,
-            cubage_total = 100,
-            origin = 'SP',
-            destination = 'RJ',
-            distance = 500,
-            price = 1000,
-            status = OrderStatus.PENDING,
-        )
-
-        driver = Driver(
-            name= 'driver_test1',
-            cnh = '123456789',
-            phone = '987654321',
-            admission_date = datetime.datetime.now(),
-            licence_category = DrivingLicenceCategory.E,
-            license_expiration_date = datetime.datetime.now(),
-            status = DriverStatus.AVAILABLE
-        )
-
-        vehicle = Vehicle(
-            cargo_capacity_kg = 1000,
-            cargo_capacity_m3 = 1000,
-            license_plate = 'TXQ-8451',
-            model = 'MERCEDES',
-            status = VehicleStatus.AVAILABLE,
-            axle_count = 6,
-            odometer = 20000,
-            fuel_type = FuelType.DIESEL,
-        )
-
-        db.session.add_all([
-            order_service,
-            driver,
-            vehicle
-        ])
-
-        db.session.flush()
-
-        data_delivery = {
-        'order_service_id':  order_service.id,
-        'driver_id':  driver.id,
-        'vehicle_id':  vehicle.id,
-        }
-
-        response = delivery.post('/delivery/create', data=data_delivery)
-
-        delivery_created = db.session.query(Delivery).all()
-        assert response.status_code == 302
-        assert len(delivery_created) == 1
-
-
-def test_delivery_route_update_delivery(delivery):
-    with delivery.application.app_context():
-        client = Client(
-            name='client_test1',
-            CPF_CNPJ='123456789',
-            email='test1@gmail.com',
-            phone='789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total=100,
-            cubage_total=100,
-            origin='SP',
-            destination='RJ',
-            distance=500,
-            price=1000,
-            status=OrderStatus.PENDING,
-        )
-
-        driver = Driver(
-            name='driver_test1',
-            cnh='123456789',
-            phone='987654321',
-            admission_date=datetime.datetime.now(),
-            licence_category=DrivingLicenceCategory.E,
-            license_expiration_date=datetime.datetime.now(),
-            status=DriverStatus.AVAILABLE
-        )
-
-        vehicle = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=1000,
-            license_plate='TXQ-8451',
-            model='MERCEDES',
-            status=VehicleStatus.AVAILABLE,
-            axle_count=6,
-            odometer=20000,
-            fuel_type=FuelType.DIESEL,
-        )
-
-        vehicle_2 = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=1000,
-            license_plate='TYX-9696',
-            model='MERCEDES',
-            status=VehicleStatus.AVAILABLE,
-            axle_count=6,
-            odometer=20000,
-            fuel_type=FuelType.DIESEL,
-        )
-
-        db.session.add_all([
-            order_service,
-            driver,
-            vehicle,
-            vehicle_2,
-        ])
-
-        db.session.flush()
-
-        data_delivery = {
-            'order_service_id': order_service.id,
-            'driver_id': driver.id,
-            'vehicle_id': vehicle.id,
-        }
-
-        data_delivery_2 = {
-            'order_service_id': order_service.id,
-            'driver_id': driver.id,
-            'vehicle_id': vehicle_2.id,
-        }
-
-        delivery.post('/delivery/create', data=data_delivery)
-
-        exist_delivery = db.session.get(Delivery, 1)
-
-        response = delivery.post(f'/delivery/{exist_delivery.id}/update', data=data_delivery_2)
-
-        delivery_created = db.session.query(Delivery).all()
-        assert response.status_code == 302
-        assert len(delivery_created) == 1
-        assert exist_delivery.vehicles.license_plate == 'TYX-9696'
-
-
-def test_delivery_route_delete_delivery(delivery):
-    with delivery.application.app_context():
-        client = Client(
-            name = 'client_test1',
-            CPF_CNPJ = '123456789',
-            email = 'test1@gmail.com',
-            phone = '789456123',
-        )
-
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total = 100,
-            cubage_total = 100,
-            origin = 'SP',
-            destination = 'RJ',
-            distance = 500,
-            price = 1000,
-            status = OrderStatus.PENDING,
-        )
-
-        driver = Driver(
-            name= 'driver_test1',
-            cnh = '123456789',
-            phone = '987654321',
-            admission_date = datetime.datetime.now(),
-            licence_category = DrivingLicenceCategory.E,
-            license_expiration_date = datetime.datetime.now(),
-            status = DriverStatus.AVAILABLE
-        )
-
-        vehicle = Vehicle(
-            cargo_capacity_kg = 1000,
-            cargo_capacity_m3 = 1000,
-            license_plate = 'TXQ-8451',
-            model = 'MERCEDES',
-            status = VehicleStatus.AVAILABLE,
-            axle_count = 6,
-            odometer = 20000,
-            fuel_type = FuelType.DIESEL,
-        )
-
-        db.session.add_all([
-            order_service,
-            driver,
-            vehicle
-        ])
-
-        db.session.flush()
-
-        data_delivery = {
-        'order_service_id':  order_service.id,
-        'driver_id':  driver.id,
-        'vehicle_id':  vehicle.id,
-        }
-
-        delivery.post('/delivery/create', data=data_delivery)
-
-        response = delivery.post(f'/delivery/1/delete')
-
-        delivery_created = db.session.query(Delivery).all()
-        assert response.status_code == 302
-        assert len(delivery_created) == 0
-
-
-def test_delivery_itens_route(delivery_itens):
-    with delivery_itens.application.app_context():
-        response = delivery_itens.get('delivery_itens/')
         assert response.status_code == 200
 
 
-def test_delivery_itens_create_route(delivery_itens):
-    with delivery_itens.application.app_context():
-        client = Client(
-            name = 'client_test1',
-            CPF_CNPJ = '123456789',
-            email = 'test1@gmail.com',
-            phone = '789456123',
+def test_delivery_info_not_found(delivery):
+    response = delivery.get("/delivery/999/info")
+
+    assert response.status_code == 302
+
+
+def test_delivery_create_get(delivery):
+    response = delivery.get("/delivery/create")
+
+    assert response.status_code == 200
+
+
+def test_delivery_create_post_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.post(
+            "/delivery/create",
+            data={
+                "order_service_id": dependencies["order_service"].id,
+                "status": StatusDelivery.PENDING.value,
+            },
         )
 
-        db.session.add(client)
-        db.session.flush()
-
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total=100,
-            cubage_total=100,
-            origin='SP',
-            destination='RJ',
-            distance=500,
-            price=1000,
-            status=OrderStatus.PENDING,
-        )
-
-        db.session.add(order_service)
-        db.session.flush()
-
-        order_item = OrderItem(
-            order_service_id=order_service.id,
-            quantity = 10,
-            weight = 10.0,
-            cubage = 10.0,
-            price_item = 100,
-        )
-
-        driver = Driver(
-            name='driver_test1',
-            cnh='123456789',
-            phone='987654321',
-            admission_date=datetime.datetime.now(),
-            licence_category=DrivingLicenceCategory.E,
-            license_expiration_date=datetime.datetime.now(),
-            status=DriverStatus.AVAILABLE
-        )
-
-        vehicle = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=1000,
-            license_plate='TXQ-8451',
-            model='MERCEDES',
-            status=VehicleStatus.AVAILABLE,
-            axle_count=6,
-            odometer=20000,
-            fuel_type=FuelType.DIESEL,
-        )
-
-        db.session.add_all([
-            order_item,
-            driver,
-            vehicle
-        ])
-
-        db.session.flush()
-
-        delivery = Delivery(
-            order_service_id = order_service.id,
-            driver_id = driver.id,
-            vehicle_id =  vehicle.id,
-        )
-
-        db.session.add(delivery)
-        db.session.flush()
-
-        delivery_itens_data = {
-            'order_item_id': order_item.id,
-            'delivery_id': delivery.id,
-            'weight': 10.0,
-            'cubage': 10.0,
-            'quantity': 10,
-        }
-
-        response = delivery_itens.post('/delivery_itens/create', data=delivery_itens_data)
-        delivery_itens_created = db.session.query(DeliveryItem).all()
-
-        with delivery_itens.session_transaction() as session:
-            print(session.get('_flashes'))
+        created_delivery = db.session.query(Delivery).all()
 
         assert response.status_code == 302
-        assert len(delivery_itens_created) == 1
+        assert len(created_delivery) == 2
 
-
-def test_delivery_itens_delete_route(delivery_itens):
-    with delivery_itens.application.app_context():
-        client = Client(
-            name = 'client_test1',
-            CPF_CNPJ = '123456789',
-            email = 'test1@gmail.com',
-            phone = '789456123',
+        assert (
+            created_delivery[-1].order_service_id
+            == dependencies["order_service"].id
         )
 
-        db.session.add(client)
-        db.session.flush()
 
-        order_service = OrderService(
-            client_id=client.id,
-            weight_total=100,
-            cubage_total=100,
-            origin='SP',
-            destination='RJ',
-            distance=500,
-            price=1000,
-            status=OrderStatus.PENDING,
+def test_delivery_update_get_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.get(
+            f"/delivery/{dependencies['delivery'].id}/update"
         )
 
-        db.session.add(order_service)
-        db.session.flush()
+        assert response.status_code == 200
 
-        order_item = OrderItem(
-            order_service_id=order_service.id,
-            quantity = 10,
-            weight = 10.0,
-            cubage = 10.0,
-            price_item = 100,
+
+def test_delivery_update_get_not_found(delivery):
+    response = delivery.get("/delivery/999/update")
+
+    assert response.status_code == 302
+
+
+def test_delivery_update_post_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.post(
+            f"/delivery/{dependencies['delivery'].id}/update",
+            data={
+                "order_service_id": dependencies["order_service"].id,
+                "status": StatusDelivery.IN_PROGRESS.value,
+            },
         )
 
-        driver = Driver(
-            name='driver_test1',
-            cnh='123456789',
-            phone='987654321',
-            admission_date=datetime.datetime.now(),
-            licence_category=DrivingLicenceCategory.E,
-            license_expiration_date=datetime.datetime.now(),
-            status=DriverStatus.AVAILABLE
+        updated_delivery = db.session.get(
+            Delivery,
+            dependencies["delivery"].id,
         )
-
-        vehicle = Vehicle(
-            cargo_capacity_kg=1000,
-            cargo_capacity_m3=1000,
-            license_plate='TXQ-8451',
-            model='MERCEDES',
-            status=VehicleStatus.AVAILABLE,
-            axle_count=6,
-            odometer=20000,
-            fuel_type=FuelType.DIESEL,
-        )
-
-        db.session.add_all([
-            order_item,
-            driver,
-            vehicle
-        ])
-
-        db.session.flush()
-
-        delivery = Delivery(
-            order_service_id = order_service.id,
-            driver_id = driver.id,
-            vehicle_id =  vehicle.id,
-        )
-
-        db.session.add(delivery)
-        db.session.flush()
-
-        delivery_itens_data = {
-            'order_item_id': order_item.id,
-            'delivery_id': delivery.id,
-            'weight': 10.0,
-            'cubage': 10.0,
-            'quantity': 10,
-        }
-
-        delivery_itens.post('/delivery_itens/create', data=delivery_itens_data)
-        response = delivery_itens.post('/delivery_itens/1/delete')
-
-        delivery_itens_created = db.session.query(DeliveryItem).all()
-
-        with delivery_itens.session_transaction() as session:
-            print(session.get('_flashes'))
 
         assert response.status_code == 302
-        assert len(delivery_itens_created) == 0
+        assert updated_delivery.status == StatusDelivery.IN_PROGRESS
+
+
+def test_delivery_update_post_invalid_status(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.post(
+            f"/delivery/{dependencies['delivery'].id}/update",
+            data={
+                "order_service_id": dependencies["order_service"].id,
+                "status": "INVALID_STATUS",
+            },
+        )
+
+        assert response.status_code == 302
+
+
+def test_delivery_delete_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.post(
+            f"/delivery/{dependencies['delivery'].id}/delete"
+        )
+
+        deleted_delivery = db.session.get(
+            Delivery,
+            dependencies["delivery"].id,
+        )
+
+        assert response.status_code == 302
+        assert deleted_delivery is None
+
+
+def test_delivery_delete_not_found(delivery):
+    response = delivery.post("/delivery/999/delete")
+
+    assert response.status_code == 302
+
+
+# ---------------------------------------------------------
+# ROTAS DE DELIVERY ITEM
+# ---------------------------------------------------------
+
+def test_delivery_items_index(delivery):
+    response = delivery.get("/delivery_itens/")
+
+    assert response.status_code == 200
+
+
+def test_delivery_items_info_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        item = DeliveryItem(
+            order_item_id=dependencies["order_item"].id,
+            delivery_id=dependencies["delivery"].id,
+            quantity=2,
+            weight=20,
+            cubage=20,
+        )
+
+        db.session.add(item)
+        db.session.commit()
+
+        response = delivery.get(
+            f"/delivery_itens/{item.id}/info"
+        )
+
+        assert response.status_code == 200
+
+
+def test_delivery_items_info_not_found(delivery):
+    response = delivery.get("/delivery_itens/999/info")
+
+    assert response.status_code == 302
+
+
+def test_delivery_items_create_get_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.get(
+            f"/delivery_itens/create/{dependencies['delivery'].id}"
+        )
+
+        assert response.status_code == 200
+
+
+def test_delivery_items_create_get_not_found(delivery):
+    response = delivery.get("/delivery_itens/create/999")
+
+    assert response.status_code == 302
+
+
+def test_delivery_items_create_post_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        response = delivery.post(
+            f"/delivery_itens/create/{dependencies['delivery'].id}",
+            data={
+                "order_item_id": dependencies["order_item"].id,
+                "quantity": 2,
+            },
+        )
+
+        created_items = db.session.query(DeliveryItem).all()
+
+        assert response.status_code == 302
+        assert len(created_items) == 1
+
+        created_item = created_items[0]
+
+        assert created_item.order_item_id == dependencies["order_item"].id
+        assert created_item.delivery_id == dependencies["delivery"].id
+        assert created_item.quantity == 2
+
+
+def test_delivery_items_update_get_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        item = DeliveryItem(
+            order_item_id=dependencies["order_item"].id,
+            delivery_id=dependencies["delivery"].id,
+            quantity=2,
+            weight=20,
+            cubage=20,
+        )
+
+        db.session.add(item)
+        db.session.commit()
+
+        response = delivery.get(
+            f"/delivery_itens/{item.id}/update"
+        )
+
+        assert response.status_code == 200
+
+
+def test_delivery_items_update_get_not_found(delivery):
+    response = delivery.get("/delivery_itens/999/update")
+
+    assert response.status_code == 302
+
+
+def test_delivery_items_update_post_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        item = DeliveryItem(
+            order_item_id=dependencies["order_item"].id,
+            delivery_id=dependencies["delivery"].id,
+            quantity=2,
+            weight=20,
+            cubage=20,
+        )
+
+        db.session.add(item)
+        db.session.commit()
+
+        response = delivery.post(
+            f"/delivery_itens/{item.id}/update",
+            data={"quantity": 5},
+        )
+
+        updated_item = db.session.get(DeliveryItem, item.id)
+
+        assert response.status_code == 302
+        assert updated_item.quantity == 5
+
+
+def test_delivery_items_update_post_invalid_quantity(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        item = DeliveryItem(
+            order_item_id=dependencies["order_item"].id,
+            delivery_id=dependencies["delivery"].id,
+            quantity=2,
+            weight=20,
+            cubage=20,
+        )
+
+        db.session.add(item)
+        db.session.commit()
+
+        response = delivery.post(
+            f"/delivery_itens/{item.id}/update",
+            data={"quantity": "invalid"},
+        )
+
+        assert response.status_code == 302
+
+
+def test_delivery_items_delete_success(delivery):
+    with delivery.application.app_context():
+        dependencies = create_delivery_dependencies()
+
+        item = DeliveryItem(
+            order_item_id=dependencies["order_item"].id,
+            delivery_id=dependencies["delivery"].id,
+            quantity=2,
+            weight=20,
+            cubage=20,
+        )
+
+        db.session.add(item)
+        db.session.commit()
+
+        response = delivery.post(
+            f"/delivery_itens/{item.id}/delete"
+        )
+
+        deleted_item = db.session.get(DeliveryItem, item.id)
+
+        assert response.status_code == 302
+        assert deleted_item is None
+
+
+def test_delivery_items_delete_not_found(delivery):
+    response = delivery.post("/delivery_itens/999/delete")
+
+    assert response.status_code == 302
