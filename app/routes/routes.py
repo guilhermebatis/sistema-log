@@ -9,22 +9,22 @@ from app.models.vehicle import Vehicle, VehicleStatus
 
 from service import route_layer
 
-from flask_login import login_required
 from datetime import datetime
+from app.decorators import permission_required
 
 
 routes_bp = Blueprint('routes', __name__, url_prefix='/routes')
 
 
 @routes_bp.route('/')
-@login_required
+@permission_required("route.access")
 def index():
     data = db.session.query(Route).all()
     return render_template("routes/index.html", data=data)
 
 
 @routes_bp.route('/<int:route_id>/info')
-@login_required
+@permission_required("route.access")
 def info(route_id):
     route_data = db.session.get(Route, route_id)
 
@@ -56,7 +56,7 @@ def info(route_id):
 
 
 @routes_bp.route('/create', methods=['GET', 'POST'])
-@login_required
+@permission_required("route.access")
 def create_route():
     if request.method == 'GET':
         drivers = db.session.query(Driver).filter_by(
@@ -111,7 +111,7 @@ def create_route():
 
 
 @routes_bp.route('/<int:route_id>/update', methods=['GET', 'POST'])
-@login_required
+@permission_required("route.access")
 def update_route(route_id):
     if request.method == "GET":
         data_route = db.session.get(Route, route_id)
@@ -177,7 +177,7 @@ def update_route(route_id):
 
 
 @routes_bp.route('/<int:route_id>/cancel', methods=['POST'])
-@login_required
+@permission_required("route.access")
 def cancell_route(route_id):
     data_route = db.session.get(Route, route_id)
 
@@ -191,7 +191,7 @@ def cancell_route(route_id):
 
 
 @routes_bp.route('/<int:route_id>/start_route', methods=['POST'])
-@login_required
+@permission_required("route.access")
 def start_route(route_id):
     data_route = db.session.get(Route, route_id)
 
@@ -204,7 +204,7 @@ def start_route(route_id):
 
 
 @routes_bp.route('/<int:route_id>/completed_route', methods=['POST'])
-@login_required
+@permission_required("route.access")
 def completed_route(route_id):
     data_route = db.session.get(Route, route_id)
 
@@ -217,7 +217,7 @@ def completed_route(route_id):
 
 
 @routes_bp.route('/<int:route_id>/create_route_delivery', methods=['GET', 'POST'])
-@login_required
+@permission_required("route.access")
 def create_route_delivery(route_id):
     if request.method == "GET":
         data_route = db.session.get(Route, route_id)
@@ -283,7 +283,7 @@ def create_route_delivery(route_id):
 
 
 @routes_bp.route('/route_delivery/<int:route_delivery_id>/update', methods=['GET', 'POST'])
-@login_required
+@permission_required("route.access")
 def update_route_delivery(route_delivery_id):
     if request.method == "GET":
         data_route_delivery = db.session.get(
@@ -354,7 +354,7 @@ def update_route_delivery(route_delivery_id):
 
 
 @routes_bp.route('/route_delivery/<int:route_delivery_id>/delete', methods=['POST'])
-@login_required
+@permission_required("route.access")
 def delete_route_delivery(route_delivery_id):
     data_route_delivery = db.session.get(
         RouteDelivery, route_delivery_id
@@ -372,7 +372,7 @@ def delete_route_delivery(route_delivery_id):
 
 
 @routes_bp.route('/route_delivery/<int:route_delivery_id>/complete_route_delivery', methods=['POST'])
-@login_required
+@permission_required("route.access")
 def complete_route_delivery(route_delivery_id):
     data_route_delivery = db.session.get(RouteDelivery, route_delivery_id)
 
@@ -391,7 +391,7 @@ def complete_route_delivery(route_delivery_id):
 
 
 @routes_bp.route('/route_delivery/<int:route_delivery_id>/fail_route_delivery', methods=['POST'])
-@login_required
+@permission_required("route.access")
 def fail_route_delivery(route_delivery_id):
     data_route_delivery = db.session.get(RouteDelivery, route_delivery_id)
 

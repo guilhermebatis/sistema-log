@@ -4,13 +4,14 @@ from app.extensions import db
 from app.models.delivery import Delivery, DeliveryItem
 from app.models.order_service import OrderItem
 from service.delivery_layer import create_delivery_item_service, update_delivery_item_service, delete_delivery_item_service
-from flask_login import login_required
+from app.decorators import permission_required
+
 
 delivery_itens_bp = Blueprint('delivery_itens', __name__, url_prefix='/delivery_itens')
 
 
 @delivery_itens_bp.route('/')
-@login_required
+@permission_required('delivery.access')
 def index():
     delivery_itens_data = db.session.query(DeliveryItem).all()
     delivery_data = db.session.query(Delivery).all()
@@ -21,7 +22,7 @@ def index():
 
 
 @delivery_itens_bp.route('<int:id>/info', methods=['GET'])
-@login_required
+@permission_required('delivery.access')
 def info(id):
     delivery_itens_data = db.session.get(DeliveryItem, id)
 
@@ -37,7 +38,7 @@ def info(id):
 
 
 @delivery_itens_bp.route('/create/<int:delivery_id>', methods=['GET', 'POST'])
-@login_required
+@permission_required('delivery.access')
 def create_delivery_itens(delivery_id):
     if request.method == 'GET':
 
@@ -81,7 +82,7 @@ def create_delivery_itens(delivery_id):
 
 
 @delivery_itens_bp.route('<int:id>/update', methods=['GET', 'POST'])
-@login_required
+@permission_required('delivery.access')
 def update_delivery_itens(id):
     if request.method == 'GET':
 
@@ -127,10 +128,13 @@ def update_delivery_itens(id):
 
 
 @delivery_itens_bp.route('/<int:id>/delete', methods=['POST'])
-@login_required
+@permission_required('delivery.access')
 def delete_delivery_itens(id):
     delivery_item = db.session.get(DeliveryItem, id)
-    if delete_delivery_item_service(delivery_item):
-        return redirect(url_for('delivery.info', id=delivery_item.delivery_id))
-    else:
-        return redirect(url_for('delivery.info', id=delivery_item.delivery_id))
+
+    if not delivery_item:
+        flash('Erro ao localizar o item da entrega', 'danger')
+        return redirect(url_for('delivery.index'))
+
+    delete_delivery_item_service(delivery_item)
+    return redirect(url_for('delivery.info', id=delivery_item.delivery_id))

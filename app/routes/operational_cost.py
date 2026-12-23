@@ -2,9 +2,9 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-from flask_login import login_required, current_user
+from flask_login import  current_user
+from app.decorators import permission_required
 
-from app.decorators import financial_required
 from app.extensions import db
 
 from app.models.operational_cost import (
@@ -33,16 +33,14 @@ def _parse_optional_id(value: str):
     return int(value)
 
 @operational_cost_bp.route('/', methods=['GET'])
-@login_required
-@financial_required
+@permission_required('operational_cost.access')
 def index():
     operational_cost_data = db.session.query(OperationalCost).all()
     return render_template('operational_cost/index.html', data=operational_cost_data)
 
 
 @operational_cost_bp.route('/create', methods=['GET', 'POST'])
-@login_required
-@financial_required
+@permission_required('operational_cost.access')
 def create():
     if request.method == 'GET':
         return render_template('operational_cost/create.html')
@@ -94,8 +92,7 @@ def create():
 
 
 @operational_cost_bp.route('/<int:operational_cost_id>/update', methods=['GET', 'POST'])
-@login_required
-@financial_required
+@permission_required('operational_cost.access')
 def update(operational_cost_id: int):
     if request.method == 'GET':
         operational_cost_data = db.session.get(OperationalCost, operational_cost_id)
@@ -188,8 +185,7 @@ def update(operational_cost_id: int):
 
 
 @operational_cost_bp.route('/<int:operational_cost_id>/cancel', methods=['POST'])
-@login_required
-@financial_required
+@permission_required('operational_cost.access')
 def cancel(operational_cost_id: int):
 
     operational_cost_data = db.session.get(OperationalCost, operational_cost_id)

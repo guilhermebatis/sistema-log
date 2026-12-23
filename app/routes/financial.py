@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-from flask_login import login_required, current_user
+from flask_login import current_user
 
 from app.models.financial_payment import FinancialPayment
 from app.models.financial_installment import FinancialInstallment
@@ -12,15 +12,15 @@ from service.financial_layer import (create_financial_entry,
                                      update_financial_entry,
                                      delete_financial_entry,
                                      create_financial_payment)
-from app.decorators import financial_required
+from app.decorators import permission_required
+
 
 
 financial_bp = Blueprint('financial', __name__, url_prefix='/financial')
 
 
 @financial_bp.route('/', methods=['GET'])
-@login_required
-@financial_required
+@permission_required('financial.access')
 def index():
     financial_entry_data = FinancialEntry.query.all()
 
@@ -29,8 +29,7 @@ def index():
 
 
 @financial_bp.route('/<int:id>/info', methods=['GET'])
-@login_required
-@financial_required
+@permission_required('financial.access')
 def info(id):
     financial_entry_data = FinancialEntry.query.get(id)
 
@@ -45,8 +44,7 @@ def info(id):
 
 
 @financial_bp.route('/create_entry', methods=['GET', 'POST'])
-@login_required
-@financial_required
+@permission_required('financial.access')
 def create_entry():
     if request.method == 'GET':
         return render_template('financial/create_entry.html')
@@ -105,8 +103,7 @@ def create_entry():
 
 
 @financial_bp.route('/<int:id>/update_entry', methods=['GET', 'POST'])
-@login_required
-@financial_required
+@permission_required('financial.access')
 def update_entry(id):
     if request.method == 'GET':
         financial_entry_data = FinancialEntry.query.get(id)
@@ -179,8 +176,7 @@ def update_entry(id):
 
 
 @financial_bp.route('/<int:id>/delete_entry', methods=['POST'])
-@login_required
-@financial_required
+@permission_required('financial.access')
 def delete_entry(id):
     financial_entry_data = FinancialEntry.query.get(id)
 
@@ -193,8 +189,7 @@ def delete_entry(id):
 
 
 @financial_bp.route('/<int:entry_id>/installment/<int:installment_id>/payment', methods=['POST'])
-@login_required
-@financial_required
+@permission_required('financial.access')
 def payment(entry_id, installment_id):
 
     financial_installment_data = FinancialInstallment.query.get(installment_id)

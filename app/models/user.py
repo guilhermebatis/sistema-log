@@ -15,9 +15,26 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime(),
                            nullable=False,
                            default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
-    can_access_financial = db.Column(db.Boolean, default=False,  nullable=False)
 
     #ROM
     financial_entries = db.relationship("FinancialEntry", back_populates="user")
     operational_costs = db.relationship("OperationalCost", back_populates="created_by_user")
     roles = db.relationship("Role",secondary="user_role",back_populates="users")
+
+
+    def has_permission(self, permission_req):
+
+        for role in self.roles:
+
+            if role.name == "ADMIN":
+                return True
+
+            role_permission = role.permissions
+
+            for permission in role_permission:
+
+                if permission.name == permission_req:
+                    return True
+
+        return False
+

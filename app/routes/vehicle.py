@@ -4,21 +4,21 @@ from app.extensions import db
 from app.models import Vehicle
 from app.models.vehicle import FuelType, VehicleStatus
 from service.vehicle_layer import create_vehicle_service, update_vehicle_service, delete_vehicle_service
-from flask_login import login_required
+from app.decorators import permission_required
 
 
 vehicle_bp = Blueprint('vehicle', __name__, url_prefix='/vehicle')
 
 
 @vehicle_bp.route('/', methods=['GET'])
-@login_required
+@permission_required('vehicle.access')
 def index():
     data = db.session.query(Vehicle).all()
     return render_template('vehicle/index.html', data=data)
 
 
 @vehicle_bp.route('/create', methods=['GET', 'POST'])
-@login_required
+@permission_required('vehicle.access')
 def create_vehicle():
     if request.method == 'POST':
 
@@ -65,7 +65,7 @@ def create_vehicle():
 
 
 @vehicle_bp.route('/<int:id>/delete', methods=['POST'])
-@login_required
+@permission_required('vehicle.access')
 def delete_vehicle(id):
 
     data = db.session.get(Vehicle, id)
@@ -80,7 +80,7 @@ def delete_vehicle(id):
 
 
 @vehicle_bp.route('/<int:id>/update', methods=['GET', 'POST'])
-@login_required
+@permission_required('vehicle.access')
 def update_vehicle(id):
     if request.method == 'GET':
         data = db.session.get(Vehicle, id)
