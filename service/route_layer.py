@@ -22,6 +22,10 @@ def _validate_route(route: Route):
 
 def _validate_status_driver(route: Route, route_data):
 
+    if not route:
+        flash('Rota não encontrada.', 'danger')
+        return False
+
     if route.driver and (
             not route_data or
             not route_data.driver or
@@ -116,17 +120,19 @@ def _validate_status_and_update(route: Route):
 
 
 def create_route(route: Route):
-    if not _validate_route(route):
-        return False
-
     try:
+
+        if not _validate_route(route):
+            return False
+
         route.status = StatusRoute.PLANNED
+
+        db.session.add(route)
 
         if not _validate_status_and_update(route):
             db.session.rollback()
             return False
 
-        db.session.add(route)
         db.session.commit()
 
         flash('Rota cadastrada com sucesso.', 'success')
@@ -305,6 +311,10 @@ def _validate_route_delivery(route_delivery: RouteDelivery):
             data_delivery = db.session.get(Delivery, route_delivery.delivery_id)
 
         if not data_delivery:
+            flash('Entrega não localizada', 'danger')
+            return False
+
+        if not data_delivery:
             flash('É obrigatório informar uma entrega.', 'danger')
             return False
 
@@ -460,13 +470,13 @@ def update_route_delivery(route_delivery: RouteDelivery):
     data_route_delivery = db.session.get(RouteDelivery, route_delivery.id)
 
     if not data_route_delivery:
-        flash('')
+        flash('Associação entre rota e entrega não encontrada.', 'danger')
         return False
 
     data_route = db.session.get(Route, route_delivery.route_id)
 
     if not data_route:
-        flash('')
+        flash('	Rota não encontrada.', 'danger')
         return False
 
     if data_route_delivery.route_id != route_delivery.route_id:

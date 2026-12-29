@@ -279,12 +279,17 @@ def _validate_financial_payment(financial_payment: FinancialPayment):
 
 
 def create_financial_payment(financial_payment: FinancialPayment):
-    if not _validate_financial_payment(financial_payment):
-        return False
-
     try:
         db.session.add(financial_payment)
-        financial_payment.financial_installment.status = StatusFinancialInstallment.PAID
+
+        if not _validate_financial_payment(financial_payment):
+            db.session.rollback()
+            return False
+
+        financial_payment.financial_installment.status = (
+            StatusFinancialInstallment.PAID
+        )
+
         db.session.commit()
         flash('Pagamento foi realizado com sucesso', 'success')
         return True

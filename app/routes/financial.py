@@ -1,5 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
+from app.extensions import db
+
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import current_user
@@ -22,7 +24,7 @@ financial_bp = Blueprint('financial', __name__, url_prefix='/financial')
 @financial_bp.route('/', methods=['GET'])
 @permission_required('financial.access')
 def index():
-    financial_entry_data = FinancialEntry.query.all()
+    financial_entry_data = db.session.query(FinancialEntry).all()
 
     return render_template('financial/index.html',
                            financial_entry_data=financial_entry_data,)
@@ -31,7 +33,7 @@ def index():
 @financial_bp.route('/<int:id>/info', methods=['GET'])
 @permission_required('financial.access')
 def info(id):
-    financial_entry_data = FinancialEntry.query.get(id)
+    financial_entry_data = db.session.get(FinancialEntry, id)
 
     if financial_entry_data is None:
         flash('Financial entry not found.', 'warning')
@@ -106,7 +108,7 @@ def create_entry():
 @permission_required('financial.access')
 def update_entry(id):
     if request.method == 'GET':
-        financial_entry_data = FinancialEntry.query.get(id)
+        financial_entry_data = db.session.get(FinancialEntry, id)
 
         if financial_entry_data is None:
             flash('Please enter a valid financial entry type.')
@@ -119,7 +121,7 @@ def update_entry(id):
 
     if request.method == 'POST':
 
-        financial_entry_data = FinancialEntry.query.get(id)
+        financial_entry_data = db.session.get(FinancialEntry, id)
 
         if financial_entry_data is None:
             flash('Please enter a valid financial entry type.')
@@ -178,7 +180,7 @@ def update_entry(id):
 @financial_bp.route('/<int:id>/delete_entry', methods=['POST'])
 @permission_required('financial.access')
 def delete_entry(id):
-    financial_entry_data = FinancialEntry.query.get(id)
+    financial_entry_data = db.session.get(FinancialEntry, id)
 
     if financial_entry_data is None:
         flash('Não foi possivel localizar a entrada financeira.', 'danger')
@@ -192,7 +194,7 @@ def delete_entry(id):
 @permission_required('financial.access')
 def payment(entry_id, installment_id):
 
-    financial_installment_data = FinancialInstallment.query.get(installment_id)
+    financial_installment_data = db.session.get(FinancialInstallment, installment_id)
 
     if financial_installment_data is None:
         flash('Parcela não encontrada.', 'danger')

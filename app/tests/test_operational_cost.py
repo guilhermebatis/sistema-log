@@ -32,7 +32,6 @@ def create_test_user():
         email="test_email_test",
         password_hash="123456",
         is_active=True,
-        role="user",
     )
 
     db.session.add(user)

@@ -29,7 +29,6 @@ def financial_client(app):
             email="financial@test.com",
             password_hash="test_hash",
             is_active=True,
-            role="user",
         )
 
         financial_role = Role.query.filter_by(name="FINANCIAL").first()
@@ -58,7 +57,6 @@ def create_test_user():
         email="route_test@test.com",
         password_hash="test_hash",
         is_active=True,
-        role="user",
     )
 
     db.session.add(user)
