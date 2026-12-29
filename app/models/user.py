@@ -11,7 +11,6 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
     is_active = db.Column(db.Boolean(), default=True, nullable=False)
-    role = db.Column(db.String(64), default='user', nullable=False)
     created_at = db.Column(db.DateTime(),
                            nullable=False,
                            default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

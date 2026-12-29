@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<main class="container">
+
+    <div class="top-bar">
+        <div>
+            <h1>Gerenciamento de usuários</h1>
+            <p>Consulte e gerencie os usuários do sistema.</p>
+        </div>
+
+        <a href="{{ url_for('users.create_user') }}" class="btn">
+            Novo usuário
+        </a>
+    </div>
+
+    <div class="table-container">
+
+        {% if user_data %}
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Nome</th>
+                        <th>E-mail</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for user in user_data %}
+
+                        <tr>
+
+                            <td>{{ user.id }}</td>
+
+                            <td>{{ user.username }}</td>
+
+                            <td>{{ user.name }}</td>
+
+                            <td>{{ user.email }}</td>
+
+                            <td>
+                                {% if user.is_active %}
+                                    Ativo
+                                {% else %}
+                                    Desativado
+                                {% endif %}
+                            </td>
+
+                            <td>
+
+                                <div class="actions">
+
+                                    <a
+                                        href="{{ url_for('users.update_user', id=user.id) }}"
+                                        class="action-btn edit-btn"
+                                    >
+                                        Editar
+                                    </a>
+
+                                    {% if user.is_active %}
+
+                                        <form
+                                            method="POST"
+                                            action="{{ url_for('users.deactivate_user', id=user.id) }}"
+                                            onsubmit="return confirm('Deseja realmente desativar este usuário?');"
+                                        >
+
+                                            <button
+                                                type="submit"
+                                                class="action-btn delete-btn"
+                                            >
+                                                Desativar
+                                            </button>
+
+                                        </form>
+
+                                    {% endif %}
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        {% else %}
+
+            <div class="empty">
+                Nenhum usuário cadastrado.
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</main>
+
+{% endblock %}

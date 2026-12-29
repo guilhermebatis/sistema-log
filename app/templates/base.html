@@ -100,6 +100,15 @@
             </div>
         </div>
 
+        {% if current_user.roles | selectattr('name', 'equalto', 'ADMIN') | list %}
+            <div class="nav-item">
+                <a href="#">Usuários</a>
+                <div class="dropdown">
+                    <a href="{{ url_for('users.index') }}">Usuários</a>
+                </div>
+            </div>
+        {% endif %}
+
         <div class="nav-item">
             <a href="#">{{ current_user.name }}</a>
             <div class="dropdown">

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<main class="form-page">
+
+    <h1>Cadastrar usuário</h1>
+
+    <p>
+        Preencha os dados abaixo para cadastrar um novo usuário no sistema.
+    </p>
+
+    <form method="POST">
+
+        <div class="field">
+
+            <label for="username">
+                Username
+            </label>
+
+            <input
+                type="text"
+                id="username"
+                name="username"
+                maxlength="64"
+                required
+            >
+
+        </div>
+
+        <div class="field">
+
+            <label for="name">
+                Nome completo
+            </label>
+
+            <input
+                type="text"
+                id="name"
+                name="name"
+                maxlength="64"
+                required
+            >
+
+        </div>
+
+        <div class="field">
+
+            <label for="email">
+                E-mail
+            </label>
+
+            <input
+                type="email"
+                id="email"
+                name="email"
+                maxlength="120"
+                required
+            >
+
+        </div>
+
+        <div class="field">
+
+            <label for="password">
+                Senha
+            </label>
+
+            <input
+                type="password"
+                id="password"
+                name="password"
+                required
+            >
+
+        </div>
+
+        <button type="submit">
+            Cadastrar usuário
+        </button>
+
+        <a
+            href="{{ url_for('users.index') }}"
+            class="cancel"
+        >
+            Cancelar
+        </a>
+
+    </form>
+
+</main>
+
+{% endblock %}
