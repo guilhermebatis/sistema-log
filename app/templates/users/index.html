@@ -27,6 +27,7 @@
                         <th>Username</th>
                         <th>Nome</th>
                         <th>E-mail</th>
+                        <th>Roles</th>
                         <th>Status</th>
                         <th>Ações</th>
                     </tr>
@@ -37,14 +38,18 @@
                     {% for user in user_data %}
 
                         <tr>
-
                             <td>{{ user.id }}</td>
-
                             <td>{{ user.username }}</td>
-
                             <td>{{ user.name }}</td>
-
                             <td>{{ user.email }}</td>
+
+                            <td>
+                                {% for role in user.roles %}
+                                    <span class="status active">{{ role.name }}</span>
+                                {% else %}
+                                    Sem role
+                                {% endfor %}
+                            </td>
 
                             <td>
                                 {% if user.is_active %}
@@ -55,7 +60,6 @@
                             </td>
 
                             <td>
-
                                 <div class="actions">
 
                                     <a
@@ -65,29 +69,29 @@
                                         Editar
                                     </a>
 
-                                    {% if user.is_active %}
+                                    {% if current_user.has_role("ADMIN") %}
+                                        <a
+                                            href="{{ url_for('roles.manage_roles', id=user.id) }}"
+                                            class="action-btn edit-btn"
+                                        >
+                                            Gerenciar roles
+                                        </a>
+                                    {% endif %}
 
+                                    {% if user.is_active %}
                                         <form
                                             method="POST"
                                             action="{{ url_for('users.deactivate_user', id=user.id) }}"
                                             onsubmit="return confirm('Deseja realmente desativar este usuário?');"
                                         >
-
-                                            <button
-                                                type="submit"
-                                                class="action-btn delete-btn"
-                                            >
+                                            <button type="submit" class="action-btn delete-btn">
                                                 Desativar
                                             </button>
-
                                         </form>
-
                                     {% endif %}
 
                                 </div>
-
                             </td>
-
                         </tr>
 
                     {% endfor %}

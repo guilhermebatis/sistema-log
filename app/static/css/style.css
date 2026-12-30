@@ -980,3 +980,48 @@ tr:hover {
 .capacity-full {
     background-color: #dc2626;
 }
+
+/* ===== ROLES ===== */
+
+.role-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.role-option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.role-option:hover {
+    border-color: var(--primary);
+}
+
+.role-option:has(input:checked) {
+    border-color: var(--primary);
+    background: #eff6ff;
+}
+
+.role-option input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary);
+}
+
+.role-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.role-info small {
+    color: #64748b;
+}

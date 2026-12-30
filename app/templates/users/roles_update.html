@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+
+<main class="form-page">
+
+    <h1>Gerenciar roles</h1>
+    <p>Selecione as roles de <strong>{{ user_data.name }}</strong> ({{ user_data.username }}).</p>
+
+    <form method="POST">
+
+        <div class="role-list">
+            {% for role in roles_data %}
+                <label class="role-option">
+                    <input
+                        type="checkbox"
+                        name="roles"
+                        value="{{ role.name }}"
+                        {% if user_data.has_role(role.name) %}checked{% endif %}
+                    >
+                    <span class="role-info">
+                        <strong>{{ role.name }}</strong>
+                        {% if role.description %}
+                            <small>{{ role.description }}</small>
+                        {% endif %}
+                    </span>
+                </label>
+            {% else %}
+                <div class="empty">Nenhuma role cadastrada.</div>
+            {% endfor %}
+        </div>
+
+        <button type="submit">Salvar alterações</button>
+        <a href="{{ url_for('users.index') }}" class="cancel">Cancelar</a>
+
+    </form>
+
+</main>
+
+{% endblock %}

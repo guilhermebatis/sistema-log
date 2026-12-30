@@ -37,3 +37,11 @@ class User(UserMixin, db.Model):
 
         return False
 
+
+    def has_role(self, role_name) -> bool:
+        user_roles = self.roles
+        for role in user_roles:
+            if role.name == role_name:
+                return True
+        return False
+
