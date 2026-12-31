@@ -1,81 +1,115 @@
 {% extends "base.html" %}
 
 {% block content %}
-<body>
-    <main class="dashboard-container">
 
-        <section class="dashboard-welcome">
-            <div>
-                <h2>Dashboard</h2>
-                <p>Acompanhe os principais indicadores da sua operação.</p>
-            </div>
-        </section>
+
+<main class="dashboard-container">
+
+    <section class="dashboard-welcome">
+        <div>
+            <h2>Dashboard</h2>
+            <p>Acompanhe os principais indicadores da sua operação.</p>
+        </div>
+    </section>
+
+    <section class="dashboard-section">
+        <h3>Visão geral</h3>
+
+        <div class="dashboard-grid">
+            <article class="dashboard-card">
+                <div class="card-icon blue">CL</div>
+                <div>
+                    <span class="card-label">Clientes cadastrados</span>
+                    <strong class="card-value">{{ data.clients }}</strong>
+                </div>
+            </article>
+
+            <article class="dashboard-card">
+                <div class="card-icon purple">VE</div>
+                <div>
+                    <span class="card-label">Veículos cadastrados</span>
+                    <strong class="card-value">{{ data.vehicles }}</strong>
+                </div>
+            </article>
+
+            <article class="dashboard-card">
+                <div class="card-icon orange">PC</div>
+                <div>
+                    <span class="card-label">Pedidos cadastrados</span>
+                    <strong class="card-value">{{ data.orders }}</strong>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="dashboard-section">
+        <h3>Acompanhamento de entregas</h3>
+
+        <div class="dashboard-grid">
+            <article class="dashboard-card">
+                <div class="card-icon orange">EP</div>
+                <div>
+                    <span class="card-label">Entregas pendentes</span>
+                    <strong class="card-value">{{ data.pending_deliveries }}</strong>
+                </div>
+            </article>
+
+            <article class="dashboard-card">
+                <div class="card-icon blue">EA</div>
+                <div>
+                    <span class="card-label">Entregas em andamento</span>
+                    <strong class="card-value">{{ data.in_progress_deliveries }}</strong>
+                </div>
+            </article>
+
+            <article class="dashboard-card">
+                <div class="card-icon green">EC</div>
+                <div>
+                    <span class="card-label">Entregas concluídas</span>
+                    <strong class="card-value">{{ data.completed_deliveries }}</strong>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    {% if current_user.has_role("ADMIN") or current_user.has_role("FINANCIAL") %}
+    {% macro dinheiro(valor) %}R$ {{ ('%.2f' | format(valor)).replace('.', ',') }}{% endmacro %}
 
         <section class="dashboard-section">
-            <h3>Visão geral</h3>
+            <h3>Financeiro do mês</h3>
+
+        <form method="GET" class="month-filter">
+            <label for="month">Período</label>
+            <input type="month" id="month" name="month" value="{{ data.selected_month }}">
+            <button type="submit" class="action-btn edit-btn">Filtrar</button>
+        </form>
+
+            {% set cards = [
+                ('AR', 'orange', 'A receber', data.total_receivable),
+                ('RE', 'green', 'Recebido', data.total_received),
+                ('SR', 'blue', 'Saldo realizado (recebido − pago)',
+                    data.total_received - data.total_payabled),
+                ('AP', 'orange', 'A pagar', data.total_payable),
+                ('PG', 'purple', 'Pago', data.total_payabled),
+                ('SP', 'blue', 'Saldo previsto do mês',
+                    data.total_received + data.total_receivable
+                    - data.total_payabled - data.total_payable)
+            ] %}
 
             <div class="dashboard-grid">
-
-                <article class="dashboard-card">
-                    <div class="card-icon blue">CL</div>
-                    <div>
-                        <span class="card-label">Clientes cadastrados</span>
-                        <strong class="card-value">{{ data.clients }}</strong>
-                    </div>
-                </article>
-
-                <article class="dashboard-card">
-                    <div class="card-icon purple">VE</div>
-                    <div>
-                        <span class="card-label">Veículos cadastrados</span>
-                        <strong class="card-value">{{ data.vehicles }}</strong>
-                    </div>
-                </article>
-
-                <article class="dashboard-card">
-                    <div class="card-icon orange">PC</div>
-                    <div>
-                        <span class="card-label">Pedidos cadastrados</span>
-                        <strong class="card-value">{{ data.orders }}</strong>
-                    </div>
-                </article>
-
+                {% for sigla, cor, titulo, valor in cards %}
+                    <article class="dashboard-card">
+                        <div class="card-icon {{ cor }}">{{ sigla }}</div>
+                        <div>
+                            <span class="card-label">{{ titulo }}</span>
+                            <strong class="card-value">{{ dinheiro(valor) }}</strong>
+                        </div>
+                    </article>
+                {% endfor %}
             </div>
         </section>
+    {% endif %}
 
-        <section class="dashboard-section">
-            <h3>Acompanhamento de entregas</h3>
 
-            <div class="dashboard-grid">
-
-                <article class="dashboard-card">
-                    <div class="card-icon orange">EP</div>
-                    <div>
-                        <span class="card-label">Entregas pendentes</span>
-                        <strong class="card-value">{{ data.pending_deliveries }}</strong>
-                    </div>
-                </article>
-
-                <article class="dashboard-card">
-                    <div class="card-icon blue">EA</div>
-                    <div>
-                        <span class="card-label">Entregas em andamento</span>
-                        <strong class="card-value">{{ data.in_progress_deliveries }}</strong>
-                    </div>
-                </article>
-
-                <article class="dashboard-card">
-                    <div class="card-icon green">EC</div>
-                    <div>
-                        <span class="card-label">Entregas concluídas</span>
-                        <strong class="card-value">{{ data.completed_deliveries }}</strong>
-                    </div>
-                </article>
-
-            </div>
-        </section>
-
-    </main>
-
-</body>
+</main>
 {% endblock %}

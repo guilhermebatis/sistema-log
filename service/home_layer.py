@@ -1,9 +1,14 @@
+from datetime import date
+
+from app.models.financial_installment import FinancialInstallment, StatusFinancialInstallment
+from app.models.financial_entry import FinancialEntryStatus, FinancialEntryType, FinancialEntry
 from app.models.delivery import Delivery, StatusDelivery
 from app.models.order_service import OrderService
 from app.models.client import Client
 from app.models.vehicle import Vehicle
 from app import db
-
+from flask import flash
+from sqlalchemy import select, func
 
 def count_pending_deliveries():
 
@@ -63,7 +68,72 @@ def count_vehicles():
     return data
 
 
-def get_dashboard_data():
+def receivable_totals_in_month(year, month):
+
+    if not year or not month or not (1 <= month <= 12):
+        raise ValueError("Mês inválido.")
+
+    start_date = date(year, month, 1)
+
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month+1, 1)
+
+    stmt = (
+        select(func.coalesce(func.sum(FinancialInstallment.amount), 0))
+        .join(FinancialInstallment.financial_entry)
+        .where(
+            FinancialInstallment.due_date >= start_date,
+            FinancialInstallment.due_date < end_date,
+            FinancialEntry.status == FinancialEntryStatus.ACTIVE,
+            FinancialEntry.type == FinancialEntryType.RECEIVABLE,
+        )
+    )
+
+    total_receivable = db.session.scalar(
+        stmt.where(FinancialInstallment.status == StatusFinancialInstallment.PENDING)
+    )
+    total_received = db.session.scalar(
+        stmt.where(FinancialInstallment.status == StatusFinancialInstallment.PAID)
+    )
+
+    return total_receivable, total_received
+
+
+def payable_totals_in_month(year, month):
+    if not year or not month or not (1 <= month <= 12):
+        raise ValueError("Mês inválido.")
+
+    start_date = date(year, month, 1)
+
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month+1, 1)
+
+    stmt = (
+        select(func.coalesce(func.sum(FinancialInstallment.amount), 0))
+        .join(FinancialInstallment.financial_entry)
+        .where(
+            FinancialInstallment.due_date >= start_date,
+            FinancialInstallment.due_date < end_date,
+            FinancialEntry.status == FinancialEntryStatus.ACTIVE,
+            FinancialEntry.type == FinancialEntryType.PAYABLE,
+        )
+    )
+
+    total_payable = db.session.scalar(
+        stmt.where(FinancialInstallment.status == StatusFinancialInstallment.PENDING)
+    )
+    total_payabled = db.session.scalar(
+        stmt.where(FinancialInstallment.status == StatusFinancialInstallment.PAID)
+    )
+
+    return total_payable, total_payabled
+
+
+def get_dashboard_data(year, month):
 
     pending_deliveries = count_pending_deliveries()
     in_progress_deliveries = count_in_progress_deliveries()
@@ -71,10 +141,18 @@ def get_dashboard_data():
     orders = count_orders()
     clients = count_clients()
     vehicles = count_vehicles()
+    total_receivable, total_received = receivable_totals_in_month(year, month)
+    total_payable, total_payabled = payable_totals_in_month(year, month)
 
     return {'pending_deliveries': pending_deliveries,
             'in_progress_deliveries': in_progress_deliveries,
             'completed_deliveries': completed_deliveries,
             'orders': orders,
             'clients': clients,
-            'vehicles': vehicles,}
+            'vehicles': vehicles,
+            'total_receivable': total_receivable,
+            'total_received': total_received,
+            'total_payable': total_payable,
+            'total_payabled': total_payabled,
+            'selected_month': f"{year}-{month:02d}",
+            }
