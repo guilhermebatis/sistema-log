@@ -43,34 +43,42 @@
     </section>
 
     <section class="dashboard-section">
-        <h3>Acompanhamento de entregas</h3>
+    <h3>Acompanhamento de entregas</h3>
 
-        <div class="dashboard-grid">
-            <article class="dashboard-card">
-                <div class="card-icon orange">EP</div>
-                <div>
-                    <span class="card-label">Entregas pendentes</span>
-                    <strong class="card-value">{{ data.pending_deliveries }}</strong>
-                </div>
-            </article>
+    <div class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+        <article class="dashboard-card">
+            <div class="card-icon orange">EP</div>
+            <div>
+                <span class="card-label">Entregas pendentes</span>
+                <strong class="card-value">{{ data.pending_deliveries }}</strong>
+            </div>
+        </article>
 
-            <article class="dashboard-card">
-                <div class="card-icon blue">EA</div>
-                <div>
-                    <span class="card-label">Entregas em andamento</span>
-                    <strong class="card-value">{{ data.in_progress_deliveries }}</strong>
-                </div>
-            </article>
+        <article class="dashboard-card">
+            <div class="card-icon blue">EA</div>
+            <div>
+                <span class="card-label">Entregas em andamento</span>
+                <strong class="card-value">{{ data.in_progress_deliveries }}</strong>
+            </div>
+        </article>
 
-            <article class="dashboard-card">
-                <div class="card-icon green">EC</div>
-                <div>
-                    <span class="card-label">Entregas concluídas</span>
-                    <strong class="card-value">{{ data.completed_deliveries }}</strong>
-                </div>
-            </article>
-        </div>
-    </section>
+        <article class="dashboard-card">
+            <div class="card-icon green">EC</div>
+            <div>
+                <span class="card-label">Entregas concluídas</span>
+                <strong class="card-value">{{ data.completed_deliveries }}</strong>
+            </div>
+        </article>
+
+        <article class="dashboard-card">
+            <div class="card-icon red">EF</div>
+            <div>
+                <span class="card-label">Entregas com falha</span>
+                <strong class="card-value">{{ data.fail_deliveries }}</strong>
+            </div>
+        </article>
+    </div>
+</section>
 
     {% if current_user.has_role("ADMIN") or current_user.has_role("FINANCIAL") %}
     {% macro dinheiro(valor) %}R$ {{ ('%.2f' | format(valor)).replace('.', ',') }}{% endmacro %}

@@ -1066,3 +1066,7 @@ tr:hover {
     outline: 2px solid #93c5fd;
     border-color: var(--primary);
 }
+.card-icon.red {
+    background: #fee2e2;
+    color: #991b1b;
+}

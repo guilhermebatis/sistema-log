@@ -95,9 +95,6 @@ def test_periodo_invalido(ctx, function, kind, other, year, month):
 
 
 @pytest.mark.parametrize("function", [
-    home_layer.count_pending_deliveries,
-    home_layer.count_in_progress_deliveries,
-    home_layer.count_completed_deliveries,
     home_layer.count_orders,
     home_layer.count_clients,
     home_layer.count_vehicles,
@@ -106,24 +103,28 @@ def test_contagens_com_banco_vazio(ctx, function):
     assert function() == 0
 
 
+def test_entregas_com_banco_vazio(ctx):
+    assert home_layer.count_deliveries() == (0, 0, 0, 0)
+
+
 def test_dashboard_entrega_cada_valor_na_chave_certa(ctx, monkeypatch):
     counts = {
-        "count_pending_deliveries": 1,
-        "count_in_progress_deliveries": 2,
-        "count_completed_deliveries": 3,
         "count_orders": 4,
         "count_clients": 5,
         "count_vehicles": 6,
     }
     for name, value in counts.items():
         monkeypatch.setattr(home_layer, name, lambda value=value: value)
+    monkeypatch.setattr(home_layer, "count_deliveries", lambda: (1, 2, 3, 11))
     monkeypatch.setattr(home_layer, "receivable_totals_in_month", lambda y, m: (7, 8))
     monkeypatch.setattr(home_layer, "payable_totals_in_month", lambda y, m: (9, 10))
+
 
     assert home_layer.get_dashboard_data(2027, 3) == {
         "pending_deliveries": 1,
         "in_progress_deliveries": 2,
         "completed_deliveries": 3,
+        "fail_deliveries": 11,
         "orders": 4,
         "clients": 5,
         "vehicles": 6,

@@ -10,39 +10,22 @@ from app import db
 from flask import flash
 from sqlalchemy import select, func
 
-def count_pending_deliveries():
+def count_deliveries():
+    stmt = select(func.count(Delivery.id))
 
-    query = db.func.count(Delivery.id)
+    pending_deliveries = db.session.scalar(
+        stmt.where(Delivery.status == StatusDelivery.PENDING))
 
-    deliveries_cont = (db.select(query)
-                        .where(Delivery.status == StatusDelivery.PENDING))
+    in_progress_deliveries = db.session.scalar(
+        stmt.where(Delivery.status == StatusDelivery.IN_PROGRESS))
 
-    data = db.session.scalar(deliveries_cont)
+    completed_deliveries = db.session.scalar(
+        stmt.where(Delivery.status == StatusDelivery.COMPLETED))
 
-    return data
+    fail_deliveries = db.session.scalar(
+        stmt.where(Delivery.status == StatusDelivery.FAILED))
 
-
-def count_in_progress_deliveries():
-
-    query = db.func.count(Delivery.id)
-
-    deliveries_cont = (db.select(query)
-                       .where(Delivery.status == StatusDelivery.IN_PROGRESS))
-
-    data = db.session.scalar(deliveries_cont)
-
-    return data
-
-
-def count_completed_deliveries():
-    query = db.func.count(Delivery.id)
-
-    deliveries_cont = (db.select(query)
-                       .where(Delivery.status == StatusDelivery.COMPLETED))
-
-    data = db.session.scalar(deliveries_cont)
-
-    return data
+    return pending_deliveries, in_progress_deliveries, completed_deliveries, fail_deliveries
 
 
 def count_orders():
@@ -135,9 +118,8 @@ def payable_totals_in_month(year, month):
 
 def get_dashboard_data(year, month):
 
-    pending_deliveries = count_pending_deliveries()
-    in_progress_deliveries = count_in_progress_deliveries()
-    completed_deliveries = count_completed_deliveries()
+    pending_deliveries, in_progress_deliveries, completed_deliveries, fail_deliveries = count_deliveries()
+
     orders = count_orders()
     clients = count_clients()
     vehicles = count_vehicles()
@@ -147,6 +129,7 @@ def get_dashboard_data(year, month):
     return {'pending_deliveries': pending_deliveries,
             'in_progress_deliveries': in_progress_deliveries,
             'completed_deliveries': completed_deliveries,
+            'fail_deliveries': fail_deliveries,
             'orders': orders,
             'clients': clients,
             'vehicles': vehicles,
