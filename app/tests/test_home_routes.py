@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import text
 
 from app.extensions import db
 from app.models.financial_entry import (
@@ -14,8 +15,34 @@ from app.models.financial_installment import (
     FinancialInstallment,
     StatusFinancialInstallment,
 )
+from app.models.operational_cost import (
+    OperationalCost,
+    OperationalCostCategory,
+    OperationalCostSource,
+    OperationalCostStatus,
+)
 from app.models.role import Role
 from app.models.user import User
+
+
+def add_cost(user_id, amount, day, source=OperationalCostSource.VEHICLE, ref=1,
+             category=OperationalCostCategory.FUEL,
+             status=OperationalCostStatus.ACTIVE):
+    entry = FinancialEntry(type=FinancialEntryType.PAYABLE, created_by=user_id,
+                           total_amount=Decimal(amount), description="custo",
+                           status=FinancialEntryStatus.ACTIVE)
+    refs = {OperationalCostSource.VEHICLE: {"vehicle_id": ref},
+            OperationalCostSource.DELIVERY: {"delivery_id": ref}}.get(source, {})
+
+    # Só no banco de testes: usa um veículo/entrega fictício, sem cadastrá-lo
+    db.session.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+    db.session.add(OperationalCost(
+        description="teste", amount=Decimal(amount), category=category,
+        source=source, cost_date=day, status=status, created_by=user_id,
+        financial_entry=entry, **refs))
+    db.session.flush()
+    db.session.execute(text("SET FOREIGN_KEY_CHECKS=1"))
+    db.session.commit()
 
 
 def login(app, role_name):
@@ -78,6 +105,20 @@ def test_filtro_mostra_os_valores_do_mes(app, role_name):
     assert values["Saldo previsto do mês"] == "R$ 240,00"
 
 
+def test_tabelas_de_custos_aparecem(app):
+    client = login(app, "ADMIN")
+
+    with app.app_context():
+        user = User.query.filter_by(username="u_ADMIN").one()
+        add_cost(user.id, "321", date(2027, 3, 10), OperationalCostSource.VEHICLE)
+        add_cost(user.id, "654", date(2027, 3, 10), OperationalCostSource.DELIVERY)
+
+    page = client.get("/").get_data(as_text=True)
+
+    assert "R$ 321,00" in page
+    assert "R$ 654,00" in page
+
+
 @pytest.mark.parametrize("query", ["", "?month=abc", "?month=2027-13", "?month=2027-03-01"])
 def test_mes_invalido_usa_o_mes_atual(app, query):
     response = login(app, "ADMIN").get(f"/{query}")
@@ -87,7 +128,7 @@ def test_mes_invalido_usa_o_mes_atual(app, query):
 
 
 def test_operator_nao_ve_o_financeiro(app):
-    response = login(app, "OPERATOR").get("/")
+    page = login(app, "OPERATOR").get("/").get_data(as_text=True)
 
-    assert response.status_code == 200
-    assert "Financeiro do mês" not in response.get_data(as_text=True)
+    assert "Financeiro do mês" not in page
+    assert "Maiores custos" not in page

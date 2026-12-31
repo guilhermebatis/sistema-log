@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import text
 
 from app.extensions import db
 from app.models.financial_entry import (
@@ -13,6 +14,12 @@ from app.models.financial_installment import (
     FinancialInstallment,
     StatusFinancialInstallment,
 )
+from app.models.operational_cost import (
+    OperationalCost,
+    OperationalCostCategory,
+    OperationalCostSource,
+    OperationalCostStatus,
+)
 from app.models.user import User
 from service import home_layer
 
@@ -20,11 +27,43 @@ PENDING = StatusFinancialInstallment.PENDING
 PAID = StatusFinancialInstallment.PAID
 RECEIVABLE = FinancialEntryType.RECEIVABLE
 PAYABLE = FinancialEntryType.PAYABLE
+VEHICLE = OperationalCostSource.VEHICLE
+DELIVERY = OperationalCostSource.DELIVERY
+FUEL = OperationalCostCategory.FUEL
+TOLL = OperationalCostCategory.TOLL
 
 FUNCTIONS = [
     (home_layer.receivable_totals_in_month, RECEIVABLE, PAYABLE),
     (home_layer.payable_totals_in_month, PAYABLE, RECEIVABLE),
 ]
+COSTS = [
+    (home_layer.top_costs_by_vehicle, VEHICLE, DELIVERY),
+    (home_layer.top_costs_by_delivery, DELIVERY, VEHICLE),
+]
+
+
+def add_cost(user_id, amount, day, source=OperationalCostSource.VEHICLE, ref=1,
+             category=OperationalCostCategory.FUEL,
+             status=OperationalCostStatus.ACTIVE):
+    entry = FinancialEntry(type=FinancialEntryType.PAYABLE, created_by=user_id,
+                           total_amount=Decimal(amount), description="custo",
+                           status=FinancialEntryStatus.ACTIVE)
+    refs = {OperationalCostSource.VEHICLE: {"vehicle_id": ref},
+            OperationalCostSource.DELIVERY: {"delivery_id": ref}}.get(source, {})
+
+    # Só no banco de testes: usa um veículo/entrega fictício, sem cadastrá-lo
+    db.session.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+    db.session.add(OperationalCost(
+        description="teste", amount=Decimal(amount), category=category,
+        source=source, cost_date=day, status=status, created_by=user_id,
+        financial_entry=entry, **refs))
+    db.session.flush()
+    db.session.execute(text("SET FOREIGN_KEY_CHECKS=1"))
+    db.session.commit()
+
+
+def rows(result):
+    return [tuple(row) for row in result]
 
 
 @pytest.fixture
@@ -34,15 +73,19 @@ def ctx(app):
 
 
 @pytest.fixture
-def add_installment(ctx):
+def user_id(ctx):
     user = User(username="home_user", name="Home", email="home@test.com",
                 password_hash="hash")
     db.session.add(user)
     db.session.commit()
+    return user.id
 
+
+@pytest.fixture
+def add_installment(user_id):
     def add(entry_type, amount, due, status=PENDING,
             entry_status=FinancialEntryStatus.ACTIVE):
-        entry = FinancialEntry(type=entry_type, created_by=user.id,
+        entry = FinancialEntry(type=entry_type, created_by=user_id,
                                total_amount=Decimal(amount),
                                description="teste", status=entry_status)
         db.session.add(FinancialInstallment(
@@ -94,6 +137,48 @@ def test_periodo_invalido(ctx, function, kind, other, year, month):
         function(year, month)
 
 
+@pytest.mark.parametrize("function, source, other", COSTS)
+def test_custos_vazios(ctx, function, source, other):
+    assert function() == []
+
+
+@pytest.mark.parametrize("function, source, other", COSTS)
+def test_custos_agrupa_e_ordena(user_id, function, source, other):
+    add_cost(user_id, "30", date(2027, 3, 1), source, ref=1)
+    add_cost(user_id, "20", date(2027, 3, 31), source, ref=1)
+    add_cost(user_id, "200", date(2027, 3, 10), source, ref=2, category=TOLL)
+
+    assert rows(function()) == [
+        (2, TOLL, 1, Decimal("200")),
+        (1, FUEL, 2, Decimal("50")),
+    ]
+
+
+@pytest.mark.parametrize("function, source, other", COSTS)
+def test_custos_ignora_outra_origem(user_id, function, source, other):
+    add_cost(user_id, "8", date(2027, 3, 10), other)
+    add_cost(user_id, "16", date(2027, 3, 10), OperationalCostSource.GENERAL)
+
+    assert function() == []
+
+
+@pytest.mark.parametrize("function, source, other", COSTS)
+def test_custos_ignora_cancelado(user_id, function, source, other):
+    add_cost(user_id, "4", date(2027, 3, 10), source,
+             status=OperationalCostStatus.CANCELLED)
+
+    assert function() == []
+
+
+@pytest.mark.parametrize("function, source, other", COSTS)
+def test_custos_respeita_o_limite(user_id, function, source, other):
+    for ref in range(1, 7):
+        add_cost(user_id, str(ref * 10), date(2027, 3, 10), source, ref=ref)
+
+    assert [row[0] for row in function()] == [6, 5, 4, 3, 2]
+    assert len(function(limit=2)) == 2
+
+
 @pytest.mark.parametrize("function", [
     home_layer.count_orders,
     home_layer.count_clients,
@@ -108,17 +193,18 @@ def test_entregas_com_banco_vazio(ctx):
 
 
 def test_dashboard_entrega_cada_valor_na_chave_certa(ctx, monkeypatch):
-    counts = {
-        "count_orders": 4,
-        "count_clients": 5,
-        "count_vehicles": 6,
+    fakes = {
+        "count_orders": lambda: 4,
+        "count_clients": lambda: 5,
+        "count_vehicles": lambda: 6,
+        "count_deliveries": lambda: (1, 2, 3, 11),
+        "receivable_totals_in_month": lambda y, m: (7, 8),
+        "payable_totals_in_month": lambda y, m: (9, 10),
+        "top_costs_by_delivery": lambda: "entrega",
+        "top_costs_by_vehicle": lambda: "veiculo",
     }
-    for name, value in counts.items():
-        monkeypatch.setattr(home_layer, name, lambda value=value: value)
-    monkeypatch.setattr(home_layer, "count_deliveries", lambda: (1, 2, 3, 11))
-    monkeypatch.setattr(home_layer, "receivable_totals_in_month", lambda y, m: (7, 8))
-    monkeypatch.setattr(home_layer, "payable_totals_in_month", lambda y, m: (9, 10))
-
+    for name, fake in fakes.items():
+        monkeypatch.setattr(home_layer, name, fake)
 
     assert home_layer.get_dashboard_data(2027, 3) == {
         "pending_deliveries": 1,
@@ -133,4 +219,6 @@ def test_dashboard_entrega_cada_valor_na_chave_certa(ctx, monkeypatch):
         "total_payable": 9,
         "total_payabled": 10,
         "selected_month": "2027-03",
+        "costs_by_delivery": "entrega",
+        "costs_by_vehicle": "veiculo",
     }

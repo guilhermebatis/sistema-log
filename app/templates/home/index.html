@@ -104,6 +104,12 @@
                     - data.total_payabled - data.total_payable)
             ] %}
 
+            {% set categorias = {
+                'FUEL': 'Combustível', 'TOLL': 'Pedágio', 'INSURANCE': 'Seguro',
+                'MAINTENANCE': 'Manutenção', 'EMPLOYEE_EXPENSE': 'Despesa com funcionário',
+                'OTHER': 'Outros'
+            } %}
+
             <div class="dashboard-grid">
                 {% for sigla, cor, titulo, valor in cards %}
                     <article class="dashboard-card">
@@ -116,6 +122,71 @@
                 {% endfor %}
             </div>
         </section>
+
+    <section class="dashboard-section">
+        <h3>Maiores custos por entrega</h3>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Entrega</th>
+                        <th>Qtd. de custos</th>
+                        <th>Categoria</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for delivery_id, categoria, quantidade, total in data.costs_by_delivery %}
+                        <tr>
+                            <td>#{{ delivery_id }}</td>
+                            <td>{{ quantidade }}</td>
+                            <td>{{ categorias[categoria.value] if categorias[categoria.value] is defined else categoria }}</td>
+                            <td>{{ dinheiro(total) }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4">Nenhum custo registrado.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="dashboard-section">
+        <h3>Maiores custos por veículo</h3>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Veículo</th>
+                        <th>Qtd. de custos</th>
+                        <th>Categoria</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vehicle_id, categoria, quantidade, total in data.costs_by_vehicle %}
+                        <tr>
+                            <td>#{{ vehicle_id }}</td>
+                            <td>{{ quantidade }}</td>
+                            <td>{{ categorias[categoria.value]
+                                if categorias[categoria.value] is defined else categoria }}</td>
+                            <td>{{ dinheiro(total) }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4">Nenhum custo registrado.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+
     {% endif %}
 
 

@@ -6,9 +6,11 @@ from app.models.delivery import Delivery, StatusDelivery
 from app.models.order_service import OrderService
 from app.models.client import Client
 from app.models.vehicle import Vehicle
+from app.models.operational_cost import OperationalCost, OperationalCostStatus
 from app import db
 from flask import flash
 from sqlalchemy import select, func
+
 
 def count_deliveries():
     stmt = select(func.count(Delivery.id))
@@ -49,6 +51,44 @@ def count_vehicles():
 
     data = db.session.scalar(db.select(query))
     return data
+
+
+def top_costs_by_vehicle(limit=5):
+    total = func.sum(OperationalCost.amount).label("total")
+
+    stmt = (
+        select(OperationalCost.vehicle_id,
+               OperationalCost.category,
+               func.count(OperationalCost.id),
+               total)
+        .where(OperationalCost.vehicle_id.is_not(None))
+        .where(OperationalCost.status == OperationalCostStatus.ACTIVE)
+        .group_by(OperationalCost.vehicle_id, OperationalCost.category)
+        .order_by(total.desc())
+        .limit(limit)
+    )
+
+    return db.session.execute(stmt).all()
+
+
+def top_costs_by_delivery(limit=5):
+
+    total = func.sum(OperationalCost.amount).label("total")
+
+    stmt = (
+        select(OperationalCost.delivery_id,
+               OperationalCost.category,
+               func.count(OperationalCost.id),
+               total
+        )
+        .where(OperationalCost.delivery_id.is_not(None))
+        .where(OperationalCost.status == OperationalCostStatus.ACTIVE)
+        .group_by(OperationalCost.delivery_id, OperationalCost.category)
+        .order_by(total.desc())
+        .limit(limit)
+    )
+
+    return db.session.execute(stmt).all()
 
 
 def receivable_totals_in_month(year, month):
@@ -123,8 +163,11 @@ def get_dashboard_data(year, month):
     orders = count_orders()
     clients = count_clients()
     vehicles = count_vehicles()
+    costs_by_delivery = top_costs_by_delivery()
+    costs_by_vehicle = top_costs_by_vehicle()
     total_receivable, total_received = receivable_totals_in_month(year, month)
     total_payable, total_payabled = payable_totals_in_month(year, month)
+
 
     return {'pending_deliveries': pending_deliveries,
             'in_progress_deliveries': in_progress_deliveries,
@@ -138,4 +181,6 @@ def get_dashboard_data(year, month):
             'total_payable': total_payable,
             'total_payabled': total_payabled,
             'selected_month': f"{year}-{month:02d}",
+            'costs_by_delivery': costs_by_delivery,
+            'costs_by_vehicle': costs_by_vehicle
             }
