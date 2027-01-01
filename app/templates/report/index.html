@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="dashboard-container">
+
+    <section class="dashboard-welcome">
+        <div>
+            <h2>Relatórios</h2>
+            <p>Escolha o período e baixe em Excel.</p>
+        </div>
+    </section>
+
+    {% set reports = [
+        ('CO', 'orange', 'Custos operacionais', '/report/costs/excel'),
+        ('RD', 'green', 'Receitas e despesas', '/report/financial/excel')
+    ] %}
+
+    <div class="dashboard-grid">
+        {% for sigla, cor, titulo, destino in reports %}
+            <article class="info-card">
+                <div class="card-icon {{ cor }}">{{ sigla }}</div>
+                <h3>{{ titulo }}</h3>
+
+                <form method="GET" action="{{ destino }}">
+                    <div class="field">
+                        <label for="start-{{ sigla }}">Data inicial</label>
+                        <input type="date" id="start-{{ sigla }}" name="start" required>
+                    </div>
+                    <div class="field">
+                        <label for="end-{{ sigla }}">Data final</label>
+                        <input type="date" id="end-{{ sigla }}" name="end" required>
+                    </div>
+                    <button type="submit" class="action-btn edit-btn">Baixar Excel</button>
+                </form>
+            </article>
+        {% endfor %}
+    </div>
+
+</main>
+{% endblock %}

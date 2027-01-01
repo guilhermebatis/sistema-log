@@ -10,6 +10,10 @@
             <h2>Dashboard</h2>
             <p>Acompanhe os principais indicadores da sua operação.</p>
         </div>
+
+        {% if current_user.has_permission('report.access') %}
+            <a href="{{ url_for('report.index') }}" class="btn">Ver relatórios</a>
+        {% endif %}
     </section>
 
     <section class="dashboard-section">
