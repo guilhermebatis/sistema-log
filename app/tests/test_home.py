@@ -1,7 +1,9 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import text
 
 from app.extensions import db
@@ -22,6 +24,12 @@ from app.models.operational_cost import (
 )
 from app.models.user import User
 from service import home_layer
+from service.reports_layer import (
+    build_costs_excel,
+    build_financial_excel,
+    cost_report,
+    income_and_expenses_report,
+)
 
 PENDING = StatusFinancialInstallment.PENDING
 PAID = StatusFinancialInstallment.PAID
@@ -222,3 +230,114 @@ def test_dashboard_entrega_cada_valor_na_chave_certa(ctx, monkeypatch):
         "costs_by_delivery": "entrega",
         "costs_by_vehicle": "veiculo",
     }
+
+
+# ===== Relatórios =====
+
+START = date(2027, 3, 1)
+END = date(2027, 3, 31)
+
+
+def new_entry(user_id, kind, amount, status=FinancialEntryStatus.ACTIVE):
+    return FinancialEntry(type=kind, created_by=user_id, total_amount=Decimal(amount),
+                          description="teste", status=status)
+
+
+def test_relatorio_de_custos_filtra_periodo_e_cancelados(user_id):
+    general = OperationalCostSource.GENERAL
+    add_cost(user_id, "1", date(2027, 2, 28), general)
+    add_cost(user_id, "2", START, general)
+    add_cost(user_id, "3", END, general)
+    add_cost(user_id, "4", date(2027, 4, 1), general)
+    add_cost(user_id, "5", date(2027, 3, 10), general,
+             status=OperationalCostStatus.CANCELLED)
+
+    assert [c.amount for c in cost_report(START, END)] == [3, 2]
+
+
+def test_receitas_e_despesas_filtra_e_separa(user_id):
+    receivable = FinancialEntryType.RECEIVABLE
+    payable = FinancialEntryType.PAYABLE
+    active = FinancialEntryStatus.ACTIVE
+    for kind, amount, day, status in [
+        (receivable, "10", START, active),
+        (receivable, "20", END, active),
+        (payable, "30", date(2027, 3, 10), active),
+        (receivable, "40", date(2027, 2, 28), active),
+        (payable, "50", date(2027, 4, 1), active),
+        (receivable, "60", date(2027, 3, 10), FinancialEntryStatus.CANCELLED),
+    ]:
+        db.session.add(FinancialInstallment(
+            financial_entry=new_entry(user_id, kind, amount, status),
+            amount=Decimal(amount), due_date=day))
+    db.session.commit()
+
+    income, expenses = income_and_expenses_report(START, END)
+
+    assert [i.amount for i in income] == [20, 10]
+    assert [i.amount for i in expenses] == [30]
+
+
+@pytest.mark.parametrize("function", [cost_report, income_and_expenses_report])
+@pytest.mark.parametrize("start, end", [(None, END), (START, None)])
+def test_sem_datas(function, start, end):
+    assert function(start, end) is False
+
+
+def fake_cost(amount, **changes):
+    values = {
+        "cost_date": START, "description": "Pedagio", "amount": Decimal(amount),
+        "category": OperationalCostCategory.TOLL,
+        "source": OperationalCostSource.VEHICLE,
+        "delivery_id": None, "driver_id": None, "created_by": 1,
+        "vehicle": SimpleNamespace(license_plate="TXT-5631"),
+    }
+    return SimpleNamespace(**{**values, **changes})
+
+
+def test_excel_de_custos():
+    costs = [fake_cost("200"),
+             fake_cost("1000", description="=1+1", vehicle=None, delivery_id=9)]
+
+    ws = load_workbook(build_costs_excel(costs)).active
+
+    assert [c.value for c in ws[2]] == [
+        datetime(2027, 3, 1), "Pedagio", "TOLL", "VEHICLE", 200,
+        "-", "TXT-5631", "-", 1]
+    assert [ws["F3"].value, ws["G3"].value] == [9, "-"]
+    assert (ws["B3"].value, ws["B3"].data_type) == ("=1+1", "s")  # não vira fórmula
+    assert (ws["A4"].value, ws["E4"].value) == ("TOTAL", 1200)
+    assert ws["A1"].font.bold and ws["E4"].font.bold
+
+
+def test_excel_de_custos_vazio():
+    ws = load_workbook(build_costs_excel([])).active
+
+    assert ws.max_row == 2
+    assert ws["E2"].value == 0
+
+
+def fake_installment(kind, amount, day, status):
+    entry = SimpleNamespace(type=kind, description="teste")
+    return SimpleNamespace(financial_entry=entry, amount=Decimal(amount),
+                           due_date=day, status=status)
+
+
+def test_excel_de_receitas_e_despesas():
+    income = [fake_installment(FinancialEntryType.RECEIVABLE, "500", END,
+                               StatusFinancialInstallment.PAID)]
+    expenses = [fake_installment(FinancialEntryType.PAYABLE, "200", START,
+                                 StatusFinancialInstallment.PENDING)]
+
+    ws = load_workbook(build_financial_excel(income, expenses)).active
+
+    # ordenado por vencimento
+    assert [c.value for c in ws[2]][2:] == ["Despesa", "Pendente", 200]
+    assert [c.value for c in ws[3]][2:] == ["Receita", "Pago", 500]
+
+    totals = [(ws[f"A{r}"].value, ws[f"E{r}"].value) for r in (4, 5, 6)]
+    assert totals == [
+        ("TOTAL RECEITAS", 500),
+        ("TOTAL DESPESAS", 200),
+        ("SALDO PREVISTO", 300),
+    ]

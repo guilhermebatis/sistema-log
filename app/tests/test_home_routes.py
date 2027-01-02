@@ -1,8 +1,11 @@
 import re
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 
 import pytest
+from flask import url_for
+from openpyxl import load_workbook
 from sqlalchemy import text
 
 from app.extensions import db
@@ -132,3 +135,60 @@ def test_operator_nao_ve_o_financeiro(app):
 
     assert "Financeiro do mês" not in page
     assert "Maiores custos" not in page
+
+
+# ===== Relatórios =====
+
+DOWNLOADS = [
+    ("report.download_costs_excel", "Custos"),
+    ("report.download_income_and_expenses_excel", "Receitas e despesas"),
+]
+
+
+def path(app, endpoint, **args):
+    with app.test_request_context():
+        return url_for(endpoint, **args)
+
+
+def test_pagina_de_relatorios(app):
+    response = login(app, "ADMIN").get(path(app, "report.index"))
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("endpoint, title", DOWNLOADS)
+def test_baixa_o_excel(app, endpoint, title):
+    url = path(app, endpoint, start="2027-03-01", end="2027-03-31")
+
+    response = login(app, "ADMIN").get(url)
+
+    assert response.status_code == 200
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert load_workbook(BytesIO(response.data)).active.title == title
+
+
+@pytest.mark.parametrize("endpoint, title", DOWNLOADS)
+@pytest.mark.parametrize("args", [
+    {},
+    {"start": "abc", "end": "2027-03-31"},
+    {"start": "2027-03-31", "end": "2027-03-01"},
+])
+def test_periodo_invalido_volta_para_a_pagina(app, endpoint, title, args):
+    response = login(app, "ADMIN").get(path(app, endpoint, **args))
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith(path(app, "report.index"))
+
+
+@pytest.mark.parametrize("endpoint, title", DOWNLOADS)
+def test_operator_nao_baixa(app, endpoint, title):
+    url = path(app, endpoint, start="2027-03-01", end="2027-03-31")
+
+    assert login(app, "OPERATOR").get(url).status_code in (302, 403)
+
+
+@pytest.mark.parametrize("endpoint, title", DOWNLOADS)
+def test_sem_login_nao_baixa(app, endpoint, title):
+    url = path(app, endpoint, start="2027-03-01", end="2027-03-31")
+
+    assert app.test_client().get(url).status_code in (302, 401, 403)
