@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="chat">
+    <header class="chat-header">Assistente</header>
+
+    <div class="chat-messages" id="messages">
+        <div class="bubble bot">Olá! Escolha uma opção ou escreva sua pergunta.</div>
+        {% for message in history %}
+            <div class="bubble {{ message.author }}">{{ message.text }}</div>
+        {% endfor %}
+    </div>
+
+    <form method="POST" class="chat-options">
+        {% for value, label in options.items() %}
+            <button name="question" value="{{ value }}">{{ label }}</button>
+        {% endfor %}
+    </form>
+
+    <form method="POST" class="chat-input">
+        <input type="text" name="message" placeholder="Digite sua pergunta" maxlength="200" autocomplete="off" required autofocus>
+        <button type="submit">Enviar</button>
+    </form>
+</main>
+
+<script>
+    const box = document.getElementById('messages');
+    box.scrollTop = box.scrollHeight;
+</script>
+{% endblock %}

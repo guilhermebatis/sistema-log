@@ -20,7 +20,7 @@ from app.routes.routes import routes_bp
 from app.routes.users import users_bp
 from app.routes.roles import roles_bp
 from app.routes.reports import reports_bp
-
+from app.routes.chat import chat_bp
 
 def create_app(test_config=None):
     # APP
@@ -59,5 +59,6 @@ def create_app(test_config=None):
     app.register_blueprint(users_bp)
     app.register_blueprint(roles_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(chat_bp)
 
     return app
